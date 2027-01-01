@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 [ -z "$(git status --porcelain)" ] || { echo "FAILED: احفظ التعديلات (commit) أولًا"; exit 1; }
 git push origin main
-git fetch -q origin gh-pages
+git fetch -q origin +gh-pages:refs/remotes/origin/gh-pages
 export GIT_INDEX_FILE=$(mktemp -u)
 trap 'rm -f "$GIT_INDEX_FILE"' EXIT
 git ls-tree -r main | awk -F'\t' '$2 ~ /^(js|css|fonts|assets|vendor)\// || $2 ~ /^[a-z]+\.html$/ || $2 ~ /^(sw\.js|manifest\.webmanifest|\.nojekyll)$/' | grep -v 'README.md$' | git update-index --add --index-info
