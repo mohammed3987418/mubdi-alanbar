@@ -1,7 +1,7 @@
 import { doc, getDoc, writeBatch, serverTimestamp } from "../vendor/firebase-firestore-lite.js";
 import { db, configured } from "./firebase.js";
 import { registrationState } from "./home.js";
-import { DISTRICTS, TRACKS, PROJECT_TRACKS, CATEGORIES, ENTITY_TYPES, ENTITY_CATEGORIES, PROJECT_TYPES, SUMMARY, EXPERIENCE } from "./config.js";
+import { DISTRICTS, TRACKS, TRACK_RULES, PROJECT_TRACKS, CATEGORIES, ENTITY_TYPES, ENTITY_CATEGORIES, PROJECT_TYPES, SUMMARY, EXPERIENCE } from "./config.js";
 import { h, $, $$, options, notice, explain, NOT_CONFIGURED, arDigits } from "./ui.js";
 import { validate, normalizePhone, isMinor, gradYears } from "./schema.js";
 import { prepareFile } from "./files.js";
@@ -35,7 +35,7 @@ function memberBox() {
       field("stage", "الصف أو المرحلة", h("input", { maxLength: 60 })),
       field("gradYear", "سنة التخرج", h("select", {})),
       field("role", "دوره في العمل", h("input", { maxLength: 300 }), "مثل: البرمجة، أو التركيب، أو التصميم."),
-      field("id", "إثبات القيد", h("input", { type: "file", accept: "image/*,application/pdf" }), "صورة واضحة، أو PDF لا يتجاوز ٧٠٠ كيلوبايت."),
+      field("id", "البطاقة الوطنية", h("input", { type: "file", accept: "image/*,application/pdf" }), "صورة واضحة، أو PDF لا يتجاوز ٧٠٠ كيلوبايت."),
       field("consent", "موافقة ولي الأمر", h("input", { type: "file", accept: "image/*,application/pdf" }), "مطلوبة لأن المشارك دون ١٨ سنة.")));
   options($("select", box), Object.fromEntries(gradYears().map((y) => [y + " ", arDigits(y)])), "اختر السنة");
   return box;
@@ -49,6 +49,12 @@ function refresh() {
   if (cat.selectedOptions[0]?.disabled) cat.value = "";
   if (type === "school") { cat.value = "school"; clearError(cat); }
   const graduate = cat.value === "graduate", track = $("#track").value;
+  const rules = $("#trackRules");
+  rules.hidden = !track;
+  if (track && rules.dataset.track !== track) {
+    rules.dataset.track = track;
+    rules.replaceChildren(h("p", { class: "label" }, `شروط ${TRACKS[track]}`), h("ul", {}, ...TRACK_RULES[track].map((t) => h("li", {}, t))));
+  }
   $("#project").hidden = !PROJECT_TRACKS.includes(track);
   $("#projectType").closest(".field").hidden = track !== "systems";
   if (track && !PROJECT_TRACKS.includes(track) && boxes().length < 2) $("#members").append(memberBox());
@@ -64,7 +70,7 @@ function refresh() {
     }
     const label = (key, text) => { $(`[data-key=${key}] label`, box).textContent = text; };
     label("stage", graduate ? "الاختصاص" : "الصف أو المرحلة");
-    label("id", graduate ? "وثيقة التخرج" : "إثبات القيد");
+    label("id", graduate ? "وثيقة التخرج" : "البطاقة الوطنية");
     $("[data-key=gradYear]", box).hidden = !graduate;
     $("[data-key=consent]", box).hidden = !isMinor(ctl(box, "birthDate").value);
   });
@@ -168,7 +174,7 @@ addEventListener("beforeunload", (e) => { if (dirty) e.preventDefault(); });
 function problems(data) {
   const errors = validate(data);
   boxes().forEach((box, i) => {
-    if (!ctl(box, "id").files.length) errors.push([`m${i}.id`, data.category === "graduate" ? "أرفق وثيقة التخرج." : "أرفق إثبات القيد."]);
+    if (!ctl(box, "id").files.length) errors.push([`m${i}.id`, data.category === "graduate" ? "أرفق وثيقة التخرج." : "أرفق صورة البطاقة الوطنية."]);
     if (isMinor(data.members[i].birthDate) && !ctl(box, "consent").files.length) errors.push([`m${i}.consent`, "أرفق موافقة ولي الأمر."]);
   });
   if (!$("#declared").checked) errors.push(["declared", "يلزم الإقرار لإرسال الطلب."]);

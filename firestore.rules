@@ -17,7 +17,7 @@ service cloud.firestore {
         || (me().role == 'coordinator' && me().district == district));
     }
 
-    // وثائق القيد وموافقات أولياء الأمور لا تلزم اللجنتين العلمية والفنية، فلا تُفتح لهما
+    // البطاقات الوطنية وموافقات أولياء الأمور لا تلزم اللجنتين العلمية والفنية، فلا تُفتح لهما
     function canSeeFiles(district) {
       return canSee(district) && !(me().role in ['scientific', 'technical']);
     }

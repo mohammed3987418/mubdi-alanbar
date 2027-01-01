@@ -96,6 +96,18 @@ section>h2,.wrap>h2{margin-bottom:1rem}
 .route h3{font-size:1.3rem;color:var(--navy)}
 .route p{margin:.3rem 0 0}
 
+/* شروط المسارات */
+.only{display:inline-block;margin:1.25rem 0 0;padding:.3rem .9rem;border:2px solid var(--amber);border-radius:10px;color:var(--amber);font-weight:600}
+.terms{padding-top:0!important}
+#terms{display:grid;grid-template-columns:1fr 1fr;gap:2.5rem 4rem}
+#terms h3{display:flex;align-items:center;gap:.7rem;font-size:1.4rem;color:var(--navy);margin-bottom:.8rem}
+#terms h3::before{content:"";width:1.1rem;height:1.1rem;border-radius:5px;background:var(--k)}
+.k-sumo{--k:var(--navy)}.k-systems{--k:#8cc9bc}.k-robots{--k:var(--amber)}.k-challenge{--k:var(--teal)}
+#terms ul,.track-rules ul{margin:0;padding-inline-start:1.3rem}
+#terms li,.track-rules li{margin-bottom:.45rem}
+#terms li::marker,.track-rules li::marker{color:var(--teal)}
+.track-rules{background:var(--mint);border-radius:10px;padding:1.1rem 1.35rem .8rem}
+
 .rules{display:grid;grid-template-columns:1.35fr 1fr;gap:2rem 4rem;align-items:start}
 .rules ul{list-style:none;padding:0;margin:0}
 .rules div li{padding:.95rem 0;border-bottom:1px solid var(--line)}
@@ -226,7 +238,7 @@ dialog::backdrop{background:rgb(23 50 77/.55)}
   .route ol{grid-template-columns:1fr}
   .route li{padding:.35rem 0 2rem;padding-inline-start:5rem;min-height:5.5rem}
   .route li:not(:last-child)::after{inset-inline:1.7rem auto;top:3.6rem;bottom:0;height:auto;width:4px}
-  .rules,.stats{grid-template-columns:1fr}
+  .rules,.stats,#terms{grid-template-columns:1fr}
   .form-page form{grid-template-columns:minmax(0,1fr)}
   .rail{display:none}
   .filters{grid-template-columns:1fr 1fr}

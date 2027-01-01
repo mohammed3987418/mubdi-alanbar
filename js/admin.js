@@ -237,7 +237,7 @@ async function loadFiles(r, box) {
       const f = d.data(), url = URL.createObjectURL(new Blob([f.data.toUint8Array()], { type: f.type }));
       blobs.push(url);
       const [kind, i] = d.id.split("_");
-      const label = kind === "id" ? `${r.category === "graduate" ? "وثيقة التخرج" : "إثبات القيد"}: ${r.members[i]?.name || ""}`
+      const label = kind === "id" ? `${r.category === "graduate" ? "وثيقة التخرج" : "البطاقة الوطنية"}: ${r.members[i]?.name || ""}`
         : kind === "consent" ? `موافقة ولي الأمر: ${r.members[i]?.name || ""}` : `استكمال ${arDigits(kind.slice(1))}، ملف ${arDigits(+i + 1)}`;
       return h("figure", {}, h("a", { href: url, target: "_blank" }, f.type === "image/jpeg" ? h("img", { src: url, alt: label }) : h("span", { class: "pdf" }, "فتح PDF")),
         h("figcaption", {}, label));

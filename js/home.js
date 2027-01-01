@@ -1,6 +1,7 @@
 import { doc, getDoc } from "../vendor/firebase-firestore-lite.js";
 import { db, configured } from "./firebase.js";
-import { $, fmtDate } from "./ui.js";
+import { $, h, fmtDate } from "./ui.js";
+import { TRACKS, TRACK_RULES } from "./config.js";
 
 export async function registrationState() {
   const s = (await getDoc(doc(db, "settings", "public"))).data();
@@ -12,6 +13,9 @@ export async function registrationState() {
   if (s.message) text += " " + s.message;
   return { open, text };
 }
+
+$("#terms")?.append(...Object.entries(TRACK_RULES).map(([key, rules]) => h("article", { class: "k-" + key },
+  h("h3", {}, TRACKS[key]), h("ul", {}, ...rules.map((t) => h("li", {}, t))))));
 
 const el = $("#state");
 if (el && configured) registrationState().then((s) => { el.textContent = s.text; el.classList.toggle("open", s.open); }).catch(() => {});
