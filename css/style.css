@@ -320,6 +320,18 @@ input[type=file]{padding:.5rem;border-style:dashed;background:#f7fbfa}
 #login h1{margin-bottom:1.25rem}
 .tabs{display:flex;gap:1.5rem;border-bottom:1px solid var(--line);margin-block:1.25rem 1.5rem;overflow-x:auto;scrollbar-width:thin}
 .tabs button{flex:none}
+.track-tabs{display:flex;align-items:center;gap:1rem;margin-block:-.35rem 1.5rem}
+.track-tabs>span{color:var(--soft);font-weight:600}
+.track-tabs>div{display:flex;gap:.6rem;overflow-x:auto;padding:3px;scrollbar-width:thin}
+.track-tabs button{flex:none;font:600 1rem/1.4 Plex,Tahoma,sans-serif;padding:.5rem 1.1rem;border:2px solid var(--k);border-radius:10px;background:#fff;color:var(--kd);cursor:pointer}
+.track-tabs button:hover{background:var(--kt)}
+.track-tabs [aria-selected=true]{background:var(--k)!important;color:#fff}
+.track-tabs .k-sumo[aria-selected=true]{color:var(--navy)}
+.track-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:1rem 2rem;background:var(--kt);border-radius:12px;padding:1.1rem 1.5rem;margin-bottom:1.25rem}
+.track-head h2{color:var(--kd)}
+.figures{display:flex;flex-wrap:wrap;gap:.5rem 2rem;color:var(--kd)}
+.figures div{display:grid;justify-items:center;line-height:1.5}
+.figures b{font:700 1.6rem/1.3 Alexandria,Tahoma,sans-serif}
 .people{display:grid}
 .person{display:grid;grid-template-columns:1.1fr 1.3fr auto;gap:1rem 2rem;align-items:start;padding-block:1.25rem;border-top:1px solid var(--line)}
 .person:first-child{border:0;padding-top:0}
@@ -468,6 +480,7 @@ dialog::backdrop{background:rgb(23 50 77/.55)}
   .filters input{grid-column:1/-1}
 }
 @media (max-width:560px){
+  .track-tabs>span{display:none}
   .bar nav{width:100%;justify-content:space-between;gap:.25rem .5rem}.bar nav .staff{padding-inline:.6rem}
   .filters.three{grid-template-columns:1fr}.total{font-size:1.05rem}
   .page-title{grid-template-columns:1fr}
@@ -482,7 +495,7 @@ dialog::backdrop{background:rgb(23 50 77/.55)}
 }
 @media (prefers-reduced-motion:reduce){.fresh .game{animation:none}.bots svg,.bots svg *{animation:none!important}.b-med{left:70%}.b-agri{left:39%}.b-rescue{left:4%}.bots .pulse{stroke-dasharray:none}#botsToggle{display:none}html{scroll-behavior:auto}.tracks svg{transition:none}.tracks a:hover svg{transform:none}}
 @media print{
-  .band,footer,.tabs,.filters,.tools,.actions,.control,.stage-pick,.pickbar,.modes,.hint,.no-print,.notice{display:none!important}
+  .band,footer,.tabs,.filters,.tools,.actions,.control,.stage-pick,.track-tabs,.track-head,.pickbar,.modes,.hint,.no-print,.notice{display:none!important}
   *{print-color-adjust:exact;-webkit-print-color-adjust:exact}
   body{font-size:11pt;background:#fff!important}
   .scroll{overflow:visible}

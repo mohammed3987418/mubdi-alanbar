@@ -13,7 +13,8 @@ const team = (r) => r.teamName || r.members[0].name;
 const filters = { track: "", category: "", district: "" };
 let view = "", mode = "results";
 
-export async function renderJudging({ me, regs, content, msg, dlg, body, busy }) {
+// track: يحصر العرض في مسار واحد داخل صفحته
+export async function renderJudging({ me, regs, content, msg, dlg, body, busy, track = "" }) {
   const root = h("div", {}, "يجري التحميل…");
   content.append(root);
   let state, scores;
@@ -31,7 +32,7 @@ export async function renderJudging({ me, regs, content, msg, dlg, body, busy })
     if (both) root.prepend(h("div", { class: "modes", role: "group", "aria-label": "العرض" }, [["results", "إدارة التحكيم والنتائج"], ["cards", "بطاقاتي"]].map(([k, t]) =>
       h("button", { class: "btn small " + (k === mode ? "" : "alt"), "aria-pressed": String(k === mode), onclick: () => { mode = k; notice(msg, ""); show(); } }, t))));
   }
-  const entrants = regs.filter((r) => r.status === "accepted" && CRITERIA[r.track]);
+  const entrants = regs.filter((r) => r.status === "accepted" && CRITERIA[r.track] && (!track || r.track === track));
 
   function filterBar(list, redraw) {
     const pick = (key, map, label) => {
@@ -40,10 +41,10 @@ export async function renderJudging({ me, regs, content, msg, dlg, body, busy })
       if (s.selectedIndex < 0) { s.value = ""; filters[key] = ""; }
       return s;
     };
-    return h("div", { class: "filters three" }, pick("track", Object.fromEntries(Object.keys(CRITERIA).map((t) => [t, TRACKS[t]])), "كل المسارات"),
+    return h("div", { class: "filters " + (track ? "two" : "three") }, !track && pick("track", Object.fromEntries(Object.keys(CRITERIA).map((t) => [t, TRACKS[t]])), "كل المسارات"),
       pick("category", CATEGORIES, "كل الفئات"), pick("district", [...new Set(list.map((r) => r.district))].sort(), "كل الأقضية"));
   }
-  const match = (r) => Object.entries(filters).every(([k, v]) => !v || r[k] === v);
+  const match = (r) => Object.entries({ ...filters, track: track || filters.track }).every(([k, v]) => !v || r[k] === v);
   const refresh = () => h("button", { class: "btn alt small", onclick: (e) => busy(e.target, load) }, "تحديث");
   function openDialog(r, ...parts) {
     $("#dlgTitle").replaceChildren(team(r), " ", codeEl(r.code));
@@ -118,14 +119,14 @@ export async function renderJudging({ me, regs, content, msg, dlg, body, busy })
     options(pickView, { district: STAGES.district, final: STAGES.final }); pickView.value = view;
     const title = h("h2", { class: "print-title" });
     const label = (x) => (x.mark === null ? (x.cards.length ? "بانتظار حكم ثانٍ" : "لم يُقيَّم") : x.leads ? (view === "final" ? "الأول" : "متأهل") : view === "district" && x.mark < PASS_MARK ? "دون حد التأهل" : "");
-    root.replaceChildren(runs ? control() : h("p", {}, `الحالة: ${STAGES[state.stage]}`),
+    root.replaceChildren(runs && !track ? control() : h("p", {}, "التحكيم الآن: ", h("strong", {}, STAGES[state.stage]), runs && ". تُفتح المراحل وتُغلق من تبويب «التحكيم»، وتشمل المسارات الثلاثة."),
       h("div", { class: "stage-pick" }, h("strong", {}, "عرض النتائج"), pickView), filterBar(entrants, draw),
       h("div", { class: "tools" }, h("span", { class: "count" }, `نتائج أولية. حد التأهل ${arDigits(PASS_MARK)} درجة، وتلزم بطاقتا حكمين.`), refresh(),
         h("button", { class: "btn alt small", onclick: () => print() }, "طباعة النتائج"), h("button", { class: "btn alt small", onclick: csv }, "تصدير إلى Excel")), title, box);
     draw();
     function groups() { return standings(regs.filter(match), scores, view, state.finalists); }
     function draw() {
-      title.textContent = `مبدع الأنبار، محور البرمجة والروبوت، نتائج ${STAGES[view]}`;
+      title.textContent = `مبدع الأنبار، محور البرمجة والروبوت، ${track ? TRACKS[track] + "، " : ""}نتائج ${STAGES[view]}`;
       const list = groups();
       box.replaceChildren(...list.map((g) => h("section", { class: "group" },
         h("h3", {}, trackTag(g.track), " ", [CATEGORIES[g.category], g.district].filter(Boolean).join("، ")),
