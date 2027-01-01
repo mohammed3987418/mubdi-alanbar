@@ -191,6 +191,8 @@ tbody tr:hover{background:#f4f9f8}
 .pill.accepted{background:var(--teal);color:#fff}
 .pill.rejected{background:var(--red-bg);color:var(--red)}
 .pill.verified,.pill.nominated{background:var(--mint);color:var(--teal-dark)}
+.role{display:grid;gap:.4rem;min-width:13rem}
+.role .btn{justify-self:start}
 .flag{display:block;color:var(--red);font-size:.92rem}
 .stats{display:grid;grid-template-columns:2fr 1fr;gap:2rem;align-items:start}
 .stats h3{margin-bottom:.5rem}

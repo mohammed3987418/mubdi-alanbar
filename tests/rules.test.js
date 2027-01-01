@@ -51,7 +51,7 @@ beforeEach(async () => {
   await settings({});
   await env.withSecurityRulesDisabled(async (c) => {
     const put = (id, role, district = "", active = true) => setDoc(doc(c.firestore(), "staff", id), { name: "اسم " + id, email: id + "@example.com", role, district, active });
-    await Promise.all([put("admin", "admin"), put("com", "committee"), put("dep", "department"), put("ramadi", "coordinator", "الرمادي"), put("falluja", "coordinator", "الفلوجة"), put("off", "committee", "", false)]);
+    await Promise.all([put("admin", "admin"), put("com", "committee"), put("head", "head"), put("sci", "scientific"), put("tech", "technical"), put("dep", "department"), put("ramadi", "coordinator", "الرمادي"), put("falluja", "coordinator", "الفلوجة"), put("off", "committee", "", false)]);
   });
 });
 
@@ -160,11 +160,39 @@ test("تصحيح البيانات والحذف والسجل", async () => {
   await assertFails(deleteDoc(doc(as("com"), "registrations", CODE)));
   await assertSucceeds(deleteDoc(doc(as("admin"), "registrations", CODE)));
 });
+test("رئيس المحور: يدقق ويرفع ولا يعتمد ولا يدير النظام", async () => {
+  await submit(anon());
+  await assertSucceeds(getDocs(collection(as("head"), "registrations", CODE, "files")));
+  await assertSucceeds(move(as("head"), "head", "verified"));
+  await assertFails(move(as("head"), "head", "accepted"));
+  await assertSucceeds(move(as("head"), "head", "nominated"));
+  await assertFails(move(as("head"), "head", "accepted"));
+  await assertFails(deleteDoc(doc(as("head"), "registrations", CODE)));
+  await assertFails(getDocs(collection(as("head"), "staff")));
+  await assertFails(setDoc(doc(as("head"), "staff/new"), { name: "شخص", email: "x@example.com", role: "admin", district: "", active: true }));
+  await assertFails(setDoc(doc(as("head"), "settings/public"), { open: false, closesAt: null, message: "" }));
+});
+test("اللجنتان العلمية والفنية: اطلاع وتوصية فقط", async () => {
+  await submit(anon());
+  for (const uid of ["sci", "tech"]) {
+    await assertSucceeds(getDocs(collection(as(uid), "registrations")));
+    await assertSucceeds(setDoc(doc(collection(as(uid), "registrations", CODE, "log")), { by: uid, byName: "اسم " + uid, action: "توصية: مناسب", note: "", correctionText: "", at: serverTimestamp() }));
+    await assertFails(getDoc(doc(as(uid), "registrations", CODE, "files", "id_0")));
+    await assertFails(getDocs(collection(as(uid), "registrations", CODE, "files")));
+    await assertFails(move(as(uid), uid, "verified"));
+    await assertFails(updateDoc(doc(as(uid), "registrations", CODE), { phone: "07901234567", updatedAt: serverTimestamp(), updatedBy: uid }));
+    await assertFails(deleteDoc(doc(as(uid), "registrations", CODE)));
+  }
+  await assertSucceeds(move(as("ramadi"), "ramadi", "verified"));
+  for (const uid of ["sci", "tech"]) await assertFails(move(as(uid), uid, "nominated"));
+});
 test("الكادر والإعدادات للمدير وحده", async () => {
   const s = { name: "شخص", email: "x@example.com", role: "coordinator", district: "هيت", active: true };
   await assertFails(setDoc(doc(as("stranger"), "staff/stranger"), { ...s, role: "admin" }));
   await assertFails(setDoc(doc(as("com"), "staff/new"), s));
   await assertSucceeds(setDoc(doc(as("admin"), "staff/new"), s));
+  for (const role of ["head", "scientific", "technical"]) await assertSucceeds(setDoc(doc(as("admin"), "staff/" + role), { ...s, role, district: "" }));
+  await assertFails(setDoc(doc(as("admin"), "staff/new"), { ...s, role: "other" }));
   await assertFails(setDoc(doc(as("admin"), "staff/new"), { ...s, district: "" }));
   await assertFails(updateDoc(doc(as("admin"), "staff/admin"), { active: false }));
   const v = { open: false, closesAt: null, message: "" };

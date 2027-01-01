@@ -34,8 +34,11 @@ export const STATUS = {
   rejected: "غير مقبول",
 };
 export const ROLES = {
-  admin: "رئيس المحور (مدير النظام)",
+  admin: "مدير النظام",
+  head: "رئيس المحور",
   committee: "عضو لجنة المحور",
+  scientific: "عضو اللجنة العلمية",
+  technical: "عضو اللجنة الفنية",
   department: "قسم شؤون الإبداع والابتكار",
   coordinator: "منسق قضاء",
 };

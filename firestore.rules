@@ -13,8 +13,13 @@ service cloud.firestore {
     function me() { return get(staffPath()).data; }
     function isAdmin() { return isStaff() && me().role == 'admin'; }
     function canSee(district) {
-      return isStaff() && (me().role in ['admin', 'committee', 'department']
+      return isStaff() && (me().role in ['admin', 'head', 'committee', 'scientific', 'technical', 'department']
         || (me().role == 'coordinator' && me().district == district));
+    }
+
+    // وثائق القيد وموافقات أولياء الأمور لا تلزم اللجنتين العلمية والفنية، فلا تُفتح لهما
+    function canSeeFiles(district) {
+      return canSee(district) && !(me().role in ['scientific', 'technical']);
     }
 
     // ---------- أدوات ----------
@@ -86,6 +91,8 @@ service cloud.firestore {
     // ---------- انتقال حالات الطلب ----------
     function allowedMove(role, from, to) {
       return role == 'admin'
+        || (role == 'head' && from in ['submitted', 'incomplete', 'verified']
+            && to in ['incomplete', 'verified', 'nominated', 'rejected'])
         || (role == 'coordinator' && from in ['submitted', 'incomplete'] && to in ['incomplete', 'verified'])
         || (role == 'committee' && from == 'verified' && to in ['incomplete', 'nominated', 'rejected'])
         || (role == 'department' && from == 'nominated' && to in ['verified', 'accepted', 'rejected']);
@@ -109,7 +116,8 @@ service cloud.firestore {
       allow create, update: if isAdmin() && uid != request.auth.uid
         && request.resource.data.keys().hasOnly(['name', 'email', 'role', 'district', 'active'])
         && text(request.resource.data.name, 2, 100) && text(request.resource.data.email, 5, 200)
-        && request.resource.data.role in ['admin', 'committee', 'department', 'coordinator']
+        && request.resource.data.role in
+             ['admin', 'head', 'committee', 'scientific', 'technical', 'department', 'coordinator']
         && text(request.resource.data.district, request.resource.data.role == 'coordinator' ? 2 : 0, 40)
         && request.resource.data.active is bool;
     }
@@ -161,7 +169,7 @@ service cloud.firestore {
 
       // الكادر: تصحيح بيانات الاستمارة دون تغيير الحالة
       allow update: if canSee(resource.data.district) && canSee(request.resource.data.district)
-        && (me().role in ['admin', 'committee']
+        && (me().role in ['admin', 'head', 'committee']
             || (me().role == 'coordinator' && resource.data.status in ['submitted', 'incomplete']))
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(formKeys())
         && request.resource.data.keys().size() == 28
@@ -174,7 +182,7 @@ service cloud.firestore {
       allow delete: if isAdmin();
 
       match /files/{fileId} {
-        allow read: if canSee(get(regPath(code)).data.district);
+        allow read: if canSeeFiles(get(regPath(code)).data.district);
         // تُرفع المرفقات في العملية نفسها مع الطلب أو مع الاستكمال فقط
         allow create: if request.resource.data.keys().hasOnly(['type', 'data'])
           && request.resource.data.type in ['image/jpeg', 'application/pdf']

@@ -10,6 +10,8 @@ import { codeEl } from "./card.js";
 
 const msg = $("#msg"), dlg = $("#dlg"), body = $("#dlgBody"), content = $("#content");
 let auth, me, regs = [], dupes = new Map(), blobs = [], tab = "regs";
+// اللجنتان العلمية والفنية: اطلاع وتوصية، دون وثائق شخصية أو تغيير حالة
+const reviewer = () => ["scientific", "technical"].includes(me.role);
 const filters = { q: "", district: "", category: "", track: "", status: "" };
 
 // ---------- الدخول ----------
@@ -22,7 +24,7 @@ async function onUser(user) {
   if (!user) return;
   try {
     const s = await getDoc(doc(db, "staff", user.uid));
-    if (!s.exists() || !s.data().active) return notice(msg, "هذا الحساب غير مضاف إلى الكادر أو موقوف. راجع رئيس المحور.");
+    if (!s.exists() || !s.data().active) return notice(msg, "هذا الحساب غير مضاف إلى الكادر أو موقوف. راجع مدير النظام.");
     me = { uid: user.uid, ...s.data() };
     $("#who").textContent = `${me.name}، ${ROLES[me.role]}${me.role === "coordinator" ? " " + me.district : ""}`;
     $("#panel").hidden = false;
@@ -98,7 +100,7 @@ function renderRegs() {
     h("div", { class: "tools" }, count,
       h("button", { class: "btn alt small", onclick: (e) => busy(e.target, load) }, "تحديث"),
       h("button", { class: "btn alt small", onclick: () => print() }, "طباعة القائمة"),
-      h("button", { class: "btn alt small", onclick: exportCsv }, "تصدير إلى Excel")),
+      !reviewer() && h("button", { class: "btn alt small", onclick: exportCsv }, "تصدير إلى Excel")),
     title,
     h("div", { class: "scroll" }, h("table", {}, h("thead", {}, h("tr", {}, ["رقم الطلب", "المشاركون", "القضاء والجهة", "الفئة", "المسار", "الحالة"].map((t) => h("th", { scope: "col" }, t)))), tbody)));
   function rows() {
@@ -147,6 +149,9 @@ function moves(r) {
   const allowed = {
     coordinator: ["submitted", "incomplete"].includes(r.status) ? ["verified", "incomplete"] : [],
     committee: r.status === "verified" ? ["nominated", "incomplete", "rejected"] : [],
+    head: ["submitted", "incomplete", "verified"].includes(r.status)
+      ? ["verified", "nominated", "incomplete", "rejected"].filter((s) => s !== r.status || s === "incomplete") : [],
+    scientific: [], technical: [],
     department: r.status === "nominated" ? ["accepted", "verified", "rejected"] : [],
     admin: Object.keys(all).filter((s) => s !== r.status || s === "incomplete"),
   }[me.role];
@@ -164,7 +169,7 @@ function whatsapp(r) {
 function open(r) {
   $("#dlgTitle").replaceChildren("طلب ", codeEl(r.code));
   const twins = duplicatesOf(r), actions = moves(r);
-  const canEdit = ["admin", "committee"].includes(me.role) || (me.role === "coordinator" && ["submitted", "incomplete"].includes(r.status));
+  const canEdit = ["admin", "head", "committee"].includes(me.role) || (me.role === "coordinator" && ["submitted", "incomplete"].includes(r.status));
   const note = h("textarea", { id: "note", maxLength: 1000 });
   const shots = h("div", { class: "shots" }, "يجري تحميل المرفقات…"), log = h("ul", { class: "log" });
   body.replaceChildren(...[
@@ -191,18 +196,37 @@ function open(r) {
     h("div", { class: "actions" }, h("a", { class: "btn alt small", href: whatsapp(r), target: "_blank", rel: "noopener noreferrer" }, "مراسلة عبر واتساب"),
       canEdit && h("button", { class: "btn alt small", onclick: () => edit(r) }, "تصحيح البيانات"),
       me.role === "admin" && h("button", { class: "btn danger small", onclick: (e) => busy(e.target, () => remove(r)) }, "حذف الطلب")),
-    h("h3", {}, "المرفقات"), shots,
+    !reviewer() && h("h3", {}, "المرفقات"), !reviewer() && shots,
+    reviewer() && reviewBox(r, log),
     actions.length > 0 && h("h3", {}, "الإجراء"),
     actions.length > 0 && h("div", { class: "field" }, h("label", { htmlFor: "note" }, "ملاحظة"), note,
       h("p", { class: "hint" }, "يراها المتقدم في صفحة المتابعة. مطلوبة عند طلب الاستكمال.")),
     actions.length > 0 && h("div", { class: "actions" }, actions.map(([to, t], i) =>
       h("button", { class: "btn " + (to === "rejected" ? "danger" : i ? "alt" : ""), onclick: (e) => busy(e.target, () => move(r, to, note.value.trim())) }, t))),
     h("h3", {}, "السجل"), log,
-  ].filter(Boolean));
+  ].flat().filter(Boolean));
   if (!dlg.open) dlg.showModal();
   dlg.scrollTop = 0;
-  loadFiles(r, shots);
+  if (!reviewer()) loadFiles(r, shots);
   loadLog(r, log);
+}
+
+function reviewBox(r, log) {
+  const note = h("textarea", { id: "review", maxLength: 1000 });
+  const send = (verdict) => async (e) => {
+    const text = note.value.trim();
+    if (verdict !== "مناسب" && text.length < 3) { note.focus(); return notice($("#dlgMsg"), "اكتب في الملاحظة ما يحتاج إلى مراجعة."); }
+    await busy(e.target, async () => {
+      await setDoc(doc(collection(db, "registrations", r.code, "log")), logEntry(`توصية ${ROLES[me.role].replace("عضو ", "")}: ${verdict}`, text));
+      note.value = "";
+      await loadLog(r, log);
+      notice($("#dlgMsg"), "سُجلت التوصية، ويراها الكادر في سجل الطلب.", "info");
+      dlg.scrollTop = 0;
+    });
+  };
+  return [h("h3", {}, "توصيتك"), h("div", { class: "field" }, h("label", { htmlFor: "review" }, "ملاحظة"), note,
+    h("p", { class: "hint" }, "يراها الكادر فقط، ولا تغيّر حالة الطلب.")),
+    h("div", { class: "actions" }, h("button", { class: "btn", onclick: send("مناسب") }, "مناسب"), h("button", { class: "btn alt", onclick: send("يحتاج إلى مراجعة") }, "يحتاج إلى مراجعة"))];
 }
 
 async function loadFiles(r, box) {
@@ -360,11 +384,28 @@ async function renderStaff() {
     name.value = email.value = "";
     await list();
   }
+  function roleEditor(ref, s) {
+    const pick = h("select", { "aria-label": `دور ${s.name}` }), where = h("select", { "aria-label": `قضاء ${s.name}` });
+    options(pick, ROLES); pick.value = s.role;
+    options(where, [...new Set([...DISTRICTS, s.district].filter(Boolean))]); if (s.district) where.value = s.district;
+    const keep = h("button", { class: "btn small", hidden: true, onclick: (e) => busy(e.target, async () => {
+      await setDoc(ref, { ...s, role: pick.value, district: pick.value === "coordinator" ? where.value : "" });
+      await list();
+      notice(msg, `حُفظ دور ${s.name}.`, "info");
+    }) }, "حفظ الدور");
+    const sync = () => {
+      where.hidden = pick.value !== "coordinator";
+      keep.hidden = pick.value === s.role && (where.hidden || where.value === s.district);
+    };
+    pick.onchange = where.onchange = sync;
+    sync();
+    return h("div", { class: "role" }, pick, where, keep);
+  }
   async function list() {
     const snap = await getDocs(collection(db, "staff"));
     tbody.replaceChildren(...snap.docs.map((d) => {
       const s = d.data();
-      return h("tr", {}, h("td", {}, s.name), h("td", {}, h("bdi", {}, s.email)), h("td", {}, ROLES[s.role] + (s.district ? `، ${s.district}` : "")), h("td", {}, s.active ? "فعّال" : "موقوف"),
+      return h("tr", {}, h("td", {}, s.name), h("td", {}, h("bdi", {}, s.email)), h("td", {}, d.id === me.uid ? ROLES[s.role] : roleEditor(d.ref, s)), h("td", {}, s.active ? "فعّال" : "موقوف"),
         h("td", {}, d.id !== me.uid && h("button", { class: "btn alt small", onclick: (e) => busy(e.target, async () => { await setDoc(d.ref, { ...s, active: !s.active }); await list(); }) }, s.active ? "إيقاف" : "تفعيل")));
     }));
   }
