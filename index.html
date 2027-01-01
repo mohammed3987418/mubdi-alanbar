@@ -29,6 +29,21 @@
 </div>
 </header>
 <main>
+<section class="try"><div class="wrap">
+<div class="try-text">
+<h2>جرّب بنفسك</h2>
+<p>روبوت مستشفى يوصل الدواء إلى غرف المرضى. اختر غرفة، ثم اضغط على أي ممر لتضع عائقًا، وشاهده يحسب أقصر طريق جديد.</p>
+<div id="wardPanel" hidden>
+<div class="rooms" id="wardRooms" role="group" aria-label="اختر الغرفة"></div>
+<div class="tools"><button type="button" id="wardBlock">ضع عائقًا في طريقه</button><button type="button" id="wardClear">أزل العوائق</button><button type="button" id="wardToggle"></button></div>
+</div>
+<p class="more">محاكاة توضيحية. عندك فكرة روبوت؟ <a href="register.html?track=robots">سجّل في مسار الروبوتات</a></p>
+</div>
+<figure>
+<canvas id="ward" width="13" height="9" role="img" aria-label="مخطط مستشفى من الأعلى: صيدلية وخمس غرف، وروبوت ينقل الدواء بينها"></canvas>
+<figcaption><span id="wardState"></span><span class="tally">التوصيلات: <b id="wardCount">٠</b></span></figcaption>
+</figure>
+</div></section>
 <section class="wrap">
 <h2>اختر مسارك</h2>
 <ul class="tracks">
@@ -74,5 +89,6 @@
 <footer><div class="wrap"><div class="org"><img src="assets/anbar-logo.webp" width="72" height="72" alt="" loading="lazy"><span>محافظة الأنبار، قسم شؤون الإبداع والابتكار<br>مبدع الأنبار، محور البرمجة والروبوت</span></div><a href="admin.html">دخول الكادر</a></div></footer>
 <script type="module" src="js/home.js"></script>
 <script type="module" src="js/ring.js"></script>
+<script type="module" src="js/medic.js"></script>
 </body>
 </html>

@@ -96,6 +96,23 @@ section>h2,.wrap>h2{margin-bottom:1rem}
 .route h3{font-size:1.3rem;color:var(--navy)}
 .route p{margin:.3rem 0 0}
 
+/* الروبوت الطبي */
+.try{background:#dcece8}
+.try .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.55fr);gap:2rem 3.5rem;align-items:center}
+.home .try h2{margin-bottom:.75rem}
+.try p{margin:0}
+.try figure{margin:0}
+#ward{display:block;width:100%;aspect-ratio:13/9;border-radius:16px;cursor:pointer;touch-action:manipulation}
+.try figcaption{display:flex;justify-content:space-between;align-items:baseline;gap:1rem;margin-top:.8rem;min-height:3.6rem;font-weight:600;color:var(--navy)}
+.tally{flex:none}
+.rooms{display:grid;grid-template-columns:repeat(3,1fr);max-width:25rem;gap:.5rem;margin:1.5rem 0 1rem}
+.rooms button{font:600 1rem/1.4 Plex,Tahoma,sans-serif;color:#fff;background:var(--teal);border:0;border-radius:10px;padding:.65rem 1rem;cursor:pointer}
+.rooms button:hover{background:var(--teal-dark)}
+.tools{display:flex;flex-wrap:wrap;gap:.25rem 1.25rem}
+.tools button{font:inherit;color:var(--teal-dark);background:none;border:0;padding:.35rem 0;text-decoration:underline;text-underline-offset:.3em;cursor:pointer}
+.try .more{margin-top:1.5rem;font-size:.98rem}
+.try .more a{color:var(--teal-dark)}
+
 /* شروط المسارات */
 .only{display:inline-block;margin:1.25rem 0 0;padding:.3rem .9rem;border:2px solid var(--amber);border-radius:10px;color:var(--amber);font-weight:600}
 .terms{padding-top:0!important}
@@ -238,7 +255,8 @@ dialog::backdrop{background:rgb(23 50 77/.55)}
   .route ol{grid-template-columns:1fr}
   .route li{padding:.35rem 0 2rem;padding-inline-start:5rem;min-height:5.5rem}
   .route li:not(:last-child)::after{inset-inline:1.7rem auto;top:3.6rem;bottom:0;height:auto;width:4px}
-  .rules,.stats,#terms{grid-template-columns:1fr}
+  .try .wrap{gap:0}.try-text{display:contents}.try figure{order:1;margin-top:1.5rem}.try #wardPanel{order:2}.try .more{order:3}.rooms{margin-top:.5rem}
+  .try .wrap,.rules,.stats,#terms{grid-template-columns:1fr}
   .form-page form{grid-template-columns:minmax(0,1fr)}
   .rail{display:none}
   .filters{grid-template-columns:1fr 1fr}
