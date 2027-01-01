@@ -1,5 +1,5 @@
 // تبويب نزالات السومو: قرعة وجدول وتسجيل نتائج
-import { doc, getDocs, setDoc, updateDoc, deleteField, deleteDoc, writeBatch, collection, query, where, serverTimestamp } from "../vendor/firebase-firestore-lite.js";
+import { doc, getDocs, setDoc, deleteField, deleteDoc, writeBatch, collection, query, where, serverTimestamp } from "../vendor/firebase-firestore-lite.js";
 import { db } from "./firebase.js";
 import { CATEGORIES, STAGES } from "./config.js";
 import { h, $, options, notice, explain, arDigits, fmtDate } from "./ui.js";
@@ -14,7 +14,7 @@ let chosen = "";
 const channel = new BroadcastChannel("mubdi-display"); // لشاشة العرض المفتوحة في المتصفح نفسه
 const displayUrl = (id) => "display.html#" + encodeURIComponent(id);
 // نسخة عامة من الجدول: أرقام متسلسلة بدل أرقام الطلبات، ودون ملاحظات
-export function snapshot(c, b, now, uid) {
+function snapshot(c, b, now, uid) {
   const key = new Map(b.order.filter(Boolean).map((code, i) => [code, String(i + 1)]));
   return { stage: c.stage, category: c.category, district: c.district, order: b.order.map((x) => key.get(x) || ""), names: Object.fromEntries([...key].map(([code, k]) => [k, b.names[code] || ""])),
     results: Object.fromEntries(Object.entries(b.results).map(([k, r]) => [k, { w: r.w, s: r.s }])), now, by: uid, at: serverTimestamp() };

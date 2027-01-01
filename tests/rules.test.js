@@ -374,3 +374,25 @@ test("شاشة العرض: يقرأها الجميع ويكتبها من يدي�
   await assertSucceeds(getDocs(collection(as("ramadi"), "displays")));
   await assertFails(deleteDoc(doc(as("falluja"), "displays", id))); await assertSucceeds(deleteDoc(doc(as("ramadi"), "displays", id)));
 });
+test("حساب غريب أنشأ نفسه لا يصل إلى شيء ولا يرقّي نفسه", async () => {
+  await submit(anon());
+  const db = as("stranger"), me = doc(db, "staff/stranger"), role = (role) => ({ name: "غريب", email: "x@example.com", role, district: "الرمادي", active: true });
+  for (const r of ["admin", "head", "coordinator"]) await assertFails(setDoc(me, role(r)));
+  for (const c of ["registrations", "scores", "staff", "attendance", "brackets", "inspections", "schedule", "objections", "tracking"]) await assertFails(getDocs(collection(db, c)));
+  for (const p of [`registrations/${CODE}`, `registrations/${CODE}/files/id_0`, "staff/admin", "settings/judging"]) await assertFails(getDoc(doc(db, p)));
+  for (const p of ["settings/public", "settings/results", "settings/other", "anything/x"]) await assertFails(setDoc(doc(db, p), { open: true }));
+  // الكادر لا يرقّي نفسه ولا يقرأ حسابات غيره
+  for (const uid of ["head", "com", "sci", "dep", "ramadi"]) {
+    await assertFails(updateDoc(doc(as(uid), "staff", uid), { role: "admin" })); await assertFails(updateDoc(doc(as(uid), "staff", uid), { extra: ["head"] }));
+    await assertFails(getDocs(collection(as(uid), "staff")));
+  }
+  await assertFails(getDoc(doc(as("falluja"), `registrations/${CODE}`))); await assertFails(getDoc(doc(as("falluja"), `registrations/${CODE}/files/id_0`)));
+  for (const uid of ["sci", "tech"]) await assertFails(getDoc(doc(as(uid), `registrations/${CODE}/files/id_0`)));
+});
+test("الروابط غير الآمنة والحقول الزائدة مرفوضة", async () => {
+  const p = { track: "systems", projectTitle: "ري", projectType: "both", summary: full };
+  for (const projectLink of ["javascript:alert(1)", "http://x.com", "data:text/html,x", "https://a b"]) await assertFails(submit(anon(), { ...p, projectLink }));
+  await assertFails(submit(anon(), { isAdmin: true })); await assertFails(submit(anon(), { status: "accepted" }));
+  await assertFails(submit(anon(), {}, { files: [["id_0", file(100, "text/html")], ["id_1", file()]] }));
+  await assertFails(submit(anon(), {}, { files: [["id_0", file(100, "image/svg+xml")], ["id_1", file()]] }));
+});

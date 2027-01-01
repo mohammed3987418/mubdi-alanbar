@@ -47,8 +47,10 @@
 العمل يكون على `main`، ولا يظهر التعديل في الموقع إلا بعد رفعه إلى `gh-pages` أيضًا:
 
 ```bash
-git push origin main main:gh-pages
+./publish.sh
 ```
+
+ينشر السكربت ملفات الموقع وحدها، فلا تظهر الاختبارات والقواعد وأدوات البناء في الموقع.
 
 يحتاج GitHub Pages المجاني إلى مستودع عام (Public).
 
@@ -125,6 +127,14 @@ cd android && MUBDI_KEYSTORE_PROPERTIES=/path/to/keystore.properties gradle asse
 - ملف Excel المصدَّر يحتوي بيانات الطلبة، فلا ترفعه إلى GitHub.
 - احذف الطلبات من لوحة الإدارة بعد انتهاء الحاجة إليها.
 
+## الأمان
+- **مفتاح Firebase** في `js/firebase-config.js` معرّف عام وليس كلمة سر، ولا يمكن إخفاؤه في تطبيق ويب. الحماية في `firestore.rules`. قيّده من Google Cloud Console على `https://mohammed3987418.github.io/*` و`https://anbar-mubd3.firebaseapp.com/*`.
+- **كلمات المرور** تحفظها Firebase Authentication مشفّرة (scrypt)، ولا تمر بقاعدة البيانات أبدًا.
+- **XSS:** كل النصوص تُضاف بالدالة `h()` كنص خام. لا تستخدم `innerHTML`، وسياسة المحتوى (CSP وTrusted Types) ترفضه أصلًا.
+- **الترويسات:** GitHub Pages لا يتيح ترويسات مخصصة، فالسياسة في وسم `meta`، ويمنع `js/guard.js` عرض الموقع داخل إطار.
+- **تحديد الطلبات:** Firebase يحد محاولات الدخول. استمارة التسجيل العامة لا يحدها إلا App Check، وهو غير مفعّل بعد.
+- لجنتا التحكيم لا ترى الهواتف في الواجهة، لكن وثيقة الطلب التي تقرأها تحتويها.
+
 ## حل المشكلات
 - **«هذا البريد له حساب سابق»:** إذا لم يظهر الحساب في القائمة، خذ الـ UID من Authentication وأنشئ له مستند `staff` كما في الخطوة ٣، بالدور المناسب: `head` أو `committee` أو `scientific` أو `technical` أو `department` أو `coordinator`. ويُكتب للمنسق اسم القضاء في `district` كما هو في `js/config.js`.
 - **«رُفضت العملية»:** تأكد من نشر `firestore.rules`. بديل النسخ واللصق: شغّل `deploy-rules.sh` من Google Cloud Shell بحساب مالك المشروع.
@@ -136,3 +146,5 @@ cd android && MUBDI_KEYSTORE_PROPERTIES=/path/to/keystore.properties gradle asse
 npm install
 npm test
 ```
+
+`npm run dev` يشغّل المحاكي والموقع على <http://127.0.0.1:5000/?emu=1>. وضع المحاكي لا يعمل إلا على `localhost`.

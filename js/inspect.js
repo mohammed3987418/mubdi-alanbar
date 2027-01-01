@@ -5,7 +5,7 @@ import { CATEGORIES, STAGES } from "./config.js";
 import { h, $, options, notice, explain, arDigits, latinDigits, fmtDate } from "./ui.js";
 import { codeEl } from "./card.js";
 
-export const MAX_WEIGHT = 2000, MAX_SIDE = 20; // مكررة في firestore.rules
+const MAX_WEIGHT = 2000, MAX_SIDE = 20; // مكررة في firestore.rules
 const CHECKS = { start: ["الاستقلال وتأخير البدء", "يتحرك ذاتيًا بعد ٥ ثوانٍ من إشارة البدء."], safe: ["البطارية والحواف والإيقاف", "البطارية مثبتة، والأسلاك معزولة، والحواف غير حادة، ومفتاح الإيقاف سهل الوصول."],
   clean: ["خالٍ من المحظورات", "لا تحكم خارجي أو تشويش أو مقذوفات أو مواد لاصقة أو أدوات إتلاف."] };
 let stage = "district";
