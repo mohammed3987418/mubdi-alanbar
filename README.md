@@ -93,7 +93,7 @@ git push origin main main:gh-pages
 
 ## حل المشكلات
 - **«هذا البريد له حساب سابق»:** إذا لم يظهر الحساب في القائمة، خذ الـ UID من Authentication وأنشئ له مستند `staff` كما في الخطوة ٣، بالدور المناسب: `head` أو `committee` أو `scientific` أو `technical` أو `department` أو `coordinator`. ويُكتب للمنسق اسم القضاء في `district` كما هو في `js/config.js`.
-- **«رُفضت العملية»:** تأكد من نشر `firestore.rules`.
+- **«رُفضت العملية»:** تأكد من نشر `firestore.rules`. بديل النسخ واللصق: شغّل `deploy-rules.sh` من Google Cloud Shell بحساب مالك المشروع.
 
 ## الاختبار (للمطورين)
 يتطلب Node.js و Java 25 أو أحدث.
