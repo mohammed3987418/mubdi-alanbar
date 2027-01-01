@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com http://127.0.0.1:8080 http://127.0.0.1:9099; img-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="تثبيت تطبيق مبدع الأنبار على أندرويد وآيفون">
+<meta name="theme-color" content="#00695c">
+<meta name="referrer" content="no-referrer">
+<title>التطبيق | مبدع الأنبار</title>
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="مبدع الأنبار">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body class="soft">
+<header class="band">
+<div class="wrap bar"><a class="brand" href="index.html"><img src="assets/anbar-logo.webp" width="64" height="64" alt="شعار محافظة الأنبار"><span>مبدع الأنبار</span></a><nav aria-label="الصفحات"><a href="index.html">الرئيسية</a><a href="register.html">التسجيل</a><a href="track.html">متابعة طلب</a><a class="staff" href="admin.html">دخول الإدارة</a></nav></div>
+<div class="wrap page-title"><div><h1>تطبيق مبدع الأنبار</h1><p>على هاتفك للتسجيل ومتابعة الطلب، ولكادر المسابقة. مجاني ولا يحتاج إلى متجر.</p></div></div>
+</header>
+<main class="wrap">
+<div id="installState" class="notice" role="status" hidden></div>
+<div class="app-page">
+<div>
+<button class="btn" id="install" hidden>ثبّت التطبيق الآن</button>
+<section id="androidSteps"><h2>أندرويد</h2><ol>
+<li>افتح هذه الصفحة في متصفح <strong>Chrome</strong>.</li>
+<li>اضغط <strong>ثبّت التطبيق الآن</strong> إذا ظهر الزر أعلاه. وإن لم يظهر، فافتح قائمة النقاط الثلاث واختر <strong>التثبيت</strong> أو <strong>إضافة إلى الشاشة الرئيسية</strong>.</li>
+<li>أكّد التثبيت، ثم افتح «مبدع الأنبار» من شاشة هاتفك.</li></ol></section>
+<section id="iosSteps"><h2>آيفون وآيباد</h2><ol>
+<li>افتح هذه الصفحة في متصفح <strong>Safari</strong>.</li>
+<li>اضغط زر <strong>المشاركة</strong>، وهو مربع يخرج منه سهم إلى الأعلى.</li>
+<li>اختر <strong>إضافة إلى الشاشة الرئيسية</strong>، ثم <strong>إضافة</strong>.</li></ol></section>
+<p class="hint">إذا فتحت الرابط من داخل واتساب أو فيسبوك فلن يظهر خيار التثبيت. افتحه في Chrome أو Safari.</p>
+</div>
+<aside id="appQr"><p>امسح الرمز بكاميرا هاتفك لفتح هذه الصفحة عليه.</p></aside>
+</div>
+</main>
+<footer><div class="wrap"><div class="org"><img src="assets/anbar-logo.webp" width="72" height="72" alt="" loading="lazy"><span>محافظة الأنبار، قسم شؤون الإبداع والابتكار<br>مبدع الأنبار، محور البرمجة والروبوت</span></div><p class="rights">جميع الحقوق محفوظة ©<br>تم تطوير هذه المنصة من قبل <strong>د. محمد يوسف المحمدي</strong></p></div></footer>
+<script type="module" src="js/pwa.js"></script>
+</body>
+</html>
