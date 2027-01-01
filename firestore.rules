@@ -12,14 +12,31 @@ service cloud.firestore {
     }
     function me() { return get(staffPath()).data; }
     function isAdmin() { return isStaff() && me().role == 'admin'; }
-    function canSee(district) {
-      return isStaff() && (me().role in ['admin', 'head', 'committee', 'scientific', 'technical', 'department']
-        || (me().role == 'coordinator' && me().district == district));
+    // لكل حساب دور أساسي (role) وأدوار إضافية اختيارية (extra)
+    // تُقرأ وثيقة الحساب مرة واحدة لكل دالة حتى يبقى التحقق ضمن حد التعابير
+    function hasRole(roles) {
+      let m = get(staffPath()).data;
+      return m.active == true && m.get('extra', []).concat([m.role]).hasAny(roles);
     }
-
+    // الأدوار المذكورة لكل الأقضية، ومنسق القضاء لقضائه
+    function access(roles, district) {
+      let m = get(staffPath()).data;
+      let r = m.get('extra', []).concat([m.role]);
+      return m.active == true && (r.hasAny(roles) || ('coordinator' in r && m.district == district));
+    }
+    function coordinates(district) { return access([], district); }
+    function canSee(district) {
+      return access(['admin', 'head', 'committee', 'scientific', 'technical', 'department'], district);
+    }
     // البطاقات الوطنية وموافقات أولياء الأمور لا تلزم اللجنتين العلمية والفنية، فلا تُفتح لهما
     function canSeeFiles(district) {
-      return canSee(district) && !(me().role in ['scientific', 'technical']);
+      return access(['admin', 'head', 'committee', 'department'], district);
+    }
+    function canEdit(from, to, status) {
+      let m = get(staffPath()).data;
+      let r = m.get('extra', []).concat([m.role]);
+      return m.active == true && (r.hasAny(['admin', 'head', 'committee'])
+        || ('coordinator' in r && m.district == from && m.district == to && status in ['submitted', 'incomplete']));
     }
 
     // ---------- أدوات ----------
@@ -89,13 +106,13 @@ service cloud.firestore {
     }
 
     // ---------- انتقال حالات الطلب ----------
-    function allowedMove(role, from, to) {
-      return role == 'admin'
-        || (role == 'head' && from in ['submitted', 'incomplete', 'verified']
+    function allowedMove(district, from, to) {
+      return isAdmin()
+        || (hasRole(['head']) && from in ['submitted', 'incomplete', 'verified']
             && to in ['incomplete', 'verified', 'nominated', 'rejected'])
-        || (role == 'coordinator' && from in ['submitted', 'incomplete'] && to in ['incomplete', 'verified'])
-        || (role == 'committee' && from == 'verified' && to in ['incomplete', 'nominated', 'rejected'])
-        || (role == 'department' && from == 'nominated' && to in ['verified', 'accepted', 'rejected']);
+        || (coordinates(district) && from in ['submitted', 'incomplete'] && to in ['incomplete', 'verified'])
+        || (hasRole(['committee']) && from == 'verified' && to in ['incomplete', 'nominated', 'rejected'])
+        || (hasRole(['department']) && from == 'nominated' && to in ['verified', 'accepted', 'rejected']);
     }
 
     // ---------- الإعدادات العامة ----------
@@ -109,7 +126,7 @@ service cloud.firestore {
     }
 
     // ---------- التحكيم ----------
-    function isJudge() { return isStaff() && me().role in ['scientific', 'technical']; }
+    function isJudge() { return hasRole(['scientific', 'technical']); }
     function judging() { return get(/databases/$(database)/documents/settings/judging).data; }
     function mark(v, max) { return v is number && v >= 0 && v <= max && v * 2 == int(v * 2); }
     function validMarks(track, m, total) {
@@ -126,14 +143,14 @@ service cloud.firestore {
     }
     match /settings/judging {
       allow read: if isStaff();
-      allow write: if isStaff() && me().role in ['admin', 'head']
+      allow write: if hasRole(['admin', 'head'])
         && request.resource.data.keys().hasOnly(['stage', 'finalists'])
         && request.resource.data.stage in ['closed', 'district', 'final']
         && request.resource.data.finalists is list && request.resource.data.finalists.size() <= 500;
     }
     match /scores/{id} {
       // كل حكم يرى بطاقاته فقط حتى يبقى تقييمه مستقلًا
-      allow read: if isStaff() && (me().role in ['admin', 'head', 'committee', 'department']
+      allow read: if isStaff() && (hasRole(['admin', 'head', 'committee', 'department'])
         || (isJudge() && resource.data.by == request.auth.uid));
       allow create, update: if isJudge()
         && request.resource.data.keys().hasOnly(['stage', 'code', 'track', 'by', 'byName', 'marks', 'total', 'note', 'at'])
@@ -153,12 +170,18 @@ service cloud.firestore {
       allow get: if request.auth != null && (request.auth.uid == uid || isAdmin());
       allow list: if isAdmin();
       // لا يعدّل المدير حسابه بنفسه حتى لا يفقد النظام مديره بالخطأ
-      allow create, update: if isAdmin() && uid != request.auth.uid
-        && request.resource.data.keys().hasOnly(['name', 'email', 'role', 'district', 'active'])
+      // لكنه يضيف إلى نفسه أدوارًا أخرى، ودوره الأساسي يبقى كما هو
+      allow create, update: if isAdmin()
+        && (uid != request.auth.uid || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['extra', 'district']))
+        && request.resource.data.keys().hasOnly(['name', 'email', 'role', 'district', 'active', 'extra'])
+        && request.resource.data.get('extra', []) is list
+        && request.resource.data.get('extra', []).hasOnly(
+             ['head', 'committee', 'scientific', 'technical', 'department', 'coordinator'])
         && text(request.resource.data.name, 2, 100) && text(request.resource.data.email, 5, 200)
         && request.resource.data.role in
              ['admin', 'head', 'committee', 'scientific', 'technical', 'department', 'coordinator']
-        && text(request.resource.data.district, request.resource.data.role == 'coordinator' ? 2 : 0, 40)
+        && text(request.resource.data.district, (request.resource.data.role == 'coordinator'
+             || 'coordinator' in request.resource.data.get('extra', [])) ? 2 : 0, 40)
         && request.resource.data.active is bool;
     }
 
@@ -191,11 +214,11 @@ service cloud.firestore {
         && text(request.resource.data.correctionText, 0, 1000);
 
       // الكادر: تغيير الحالة
-      allow update: if canSee(resource.data.district)
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(
+      allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(
              ['status', 'note', 'round', 'correctedAt', 'correctionText', 'updatedAt', 'updatedBy'])
+        && canSee(resource.data.district)
         && request.resource.data.status in ['submitted', 'incomplete', 'verified', 'nominated', 'accepted', 'rejected']
-        && allowedMove(me().role, resource.data.status, request.resource.data.status)
+        && allowedMove(resource.data.district, resource.data.status, request.resource.data.status)
         && request.resource.data.updatedAt == request.time
         && request.resource.data.updatedBy == request.auth.uid
         && text(request.resource.data.note, request.resource.data.status == 'incomplete' ? 3 : 0, 1000)
@@ -208,9 +231,7 @@ service cloud.firestore {
         && getAfter(/databases/$(database)/documents/tracking/$(code)).data.status == request.resource.data.status;
 
       // الكادر: تصحيح بيانات الاستمارة دون تغيير الحالة
-      allow update: if canSee(resource.data.district) && canSee(request.resource.data.district)
-        && (me().role in ['admin', 'head', 'committee']
-            || (me().role == 'coordinator' && resource.data.status in ['submitted', 'incomplete']))
+      allow update: if canEdit(resource.data.district, request.resource.data.district, resource.data.status)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(formKeys())
         && request.resource.data.keys().size() == 28
         && request.resource.data.track == resource.data.track

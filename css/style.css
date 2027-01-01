@@ -287,6 +287,10 @@ fieldset.crit{display:block}
 .hint+.filters{margin-top:1rem}
 .sum{position:sticky;bottom:0;z-index:1;background:#fff;display:flex;justify-content:space-between;align-items:center;gap:1rem;padding-block:.9rem;border-top:2px solid var(--navy)}
 .total{font:700 1.25rem/1.4 Alexandria,Tahoma,sans-serif;color:var(--navy)}
+.modes{display:flex;flex-wrap:wrap;gap:.6rem;margin-bottom:1.25rem}
+.role summary{cursor:pointer;color:var(--teal)}
+.role details .check{margin-top:.35rem}
+.check[hidden]{display:none}
 .role{display:grid;gap:.4rem;min-width:13rem}
 .role .btn{justify-self:start}
 .flag{display:block;color:var(--red);font-size:.92rem}

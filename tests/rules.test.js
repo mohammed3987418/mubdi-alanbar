@@ -87,6 +87,11 @@ test("أثقل طلب ممكن يبقى ضمن حد التعابير، تقدي�
     projectLink: "https://" + "a".repeat(280), summary: { problem: x(800), beneficiary: x(400), idea: x(999) + "\n", needs: x(600) }, members: [m, m, m],
     helpReceived: x(1000), equipment: x(500), supervisor: x(100), subdistrict: x(60), entityName: x(150), teamName: x(60) }));
   await assertSucceeds(updateDoc(doc(as("ramadi"), "registrations", CODE), { members: [m, m, { ...m, role: "تركيب" }], updatedAt: serverTimestamp(), updatedBy: "ramadi" }));
+  // أطول مسار: حساب بأدوار متعددة وثلاثة أعضاء
+  const extra = ["scientific", "technical", "department", "committee", "coordinator"];
+  await env.withSecurityRulesDisabled((c) => updateDoc(doc(c.firestore(), "staff/ramadi"), { extra: ["scientific", "technical"] }));
+  await env.withSecurityRulesDisabled((c) => updateDoc(doc(c.firestore(), "staff/admin"), { extra, district: "هيت" }));
+  for (const uid of ["ramadi", "admin"]) await assertSucceeds(updateDoc(doc(as(uid), "registrations", CODE), { members: [m, m, { ...m, role: "برمجة " + uid }], updatedAt: serverTimestamp(), updatedBy: uid }));
 });
 test("المرفقات: إلزامية ومحدودة النوع والحجم والاسم", async () => {
   const ok = [["id_0", file()], ["id_1", file()]];
@@ -245,4 +250,37 @@ test("التحكيم: بطاقة صحيحة من حكم وفي المرحلة ا
   await assertFails(deleteDoc(doc(as("sci"), S, `district_${CODE}_sci`)));
   await assertFails(deleteDoc(doc(as("head"), S, `district_${CODE}_sci`)));
   await assertSucceeds(deleteDoc(doc(as("admin"), S, `district_${CODE}_sci`)));
+});
+
+test("الأدوار الإضافية تجمع الصلاحيات ولا تتجاوزها", async () => {
+  const s = { name: "اسم admin", email: "admin@example.com", role: "admin", district: "", active: true };
+  const own = (v) => setDoc(doc(as("admin"), "staff/admin"), { ...s, ...v });
+  await assertSucceeds(own({ extra: ["scientific", "head"] }));
+  await assertSucceeds(own({ extra: ["coordinator"], district: "هيت" }));
+  await assertFails(own({ extra: ["coordinator"] }));
+  await assertFails(own({ extra: ["scientific"], role: "head" }));
+  await assertFails(own({ extra: ["scientific"], active: false }));
+  await assertFails(own({ extra: ["admin"] })); await assertFails(own({ extra: ["other"] })); await assertFails(own({ extra: "head" }));
+  for (const uid of ["head", "sci"]) await assertFails(updateDoc(doc(as(uid), "staff", uid), { extra: ["committee"] }));
+  const com = { name: "اسم com", email: "com@example.com", role: "committee", district: "", active: true };
+  await assertFails(setDoc(doc(as("admin"), "staff/com"), { ...com, extra: ["admin"] }));
+  // منسق الفلوجة وهو أيضًا في اللجنة العلمية: يرى الكل، ويدقق قضاءه فقط، ولا يفتح مرفقات غيره
+  await assertSucceeds(setDoc(doc(as("admin"), "staff/falluja"), { name: "اسم falluja", email: "falluja@example.com", role: "coordinator", district: "الفلوجة", active: true, extra: ["scientific"] }));
+  const C2 = "RB-ABCDE-23457";
+  await submit(anon()); await submit(anon(), { district: "الفلوجة" }, { code: C2 });
+  await assertSucceeds(getDocs(collection(as("falluja"), "registrations")));
+  await assertFails(getDocs(collection(as("falluja"), "registrations", CODE, "files")));
+  await assertSucceeds(getDocs(collection(as("falluja"), "registrations", C2, "files")));
+  await assertFails(move(as("falluja"), "falluja", "verified"));
+  const fix = (code, v) => updateDoc(doc(as("falluja"), "registrations", code), { ...v, updatedAt: serverTimestamp(), updatedBy: "falluja" });
+  await assertFails(fix(CODE, { phone: "07901234567" })); await assertSucceeds(fix(C2, { phone: "07901234567" })); await assertFails(fix(C2, { district: "الرمادي" }));
+  await assertSucceeds(move(as("falluja"), "falluja", "verified", { code: C2 }));
+  await assertFails(move(as("falluja"), "falluja", "nominated", { code: C2 }));
+  // المدير الحكم: يفتح المرحلة ويدخل بطاقة
+  await assertSucceeds(own({ extra: ["technical"] }));
+  await submit(anon(), { track: "robots", projectTitle: "ذراع", summary: full }, { code: "RB-ABCDE-23458" });
+  await env.withSecurityRulesDisabled((c) => updateDoc(doc(c.firestore(), "registrations/RB-ABCDE-23458"), { status: "accepted" }));
+  await assertSucceeds(setDoc(doc(as("admin"), "settings/judging"), { stage: "district", finalists: [] }));
+  await assertSucceeds(setDoc(doc(as("admin"), "scores/district_RB-ABCDE-23458_admin"), { stage: "district", code: "RB-ABCDE-23458", track: "robots", by: "admin", byName: "اسم admin",
+    marks: { impact: 1, originality: 1, performance: 1, testing: 1, discussion: 1 }, total: 5, note: "", at: serverTimestamp() }));
 });

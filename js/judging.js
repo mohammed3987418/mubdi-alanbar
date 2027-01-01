@@ -6,12 +6,12 @@ import { h, $, options, notice, explain, arDigits, latinDigits, csvCell, downloa
 import { standings, qualifiers, sum } from "./scoring.js";
 import { codeEl } from "./card.js";
 
-export const canJudge = (role) => ["scientific", "technical"].includes(role);
-export const seesResults = (role) => ["admin", "head", "committee", "department"].includes(role);
+export const canJudge = (me) => me.roles.some((x) => ["scientific", "technical"].includes(x));
+export const seesResults = (me) => me.roles.some((x) => ["admin", "head", "committee", "department"].includes(x));
 const num = (v) => arDigits(String(Math.round(v * 100) / 100).replace(".", "٫"));
 const team = (r) => r.teamName || r.members[0].name;
 const filters = { track: "", category: "", district: "" };
-let view = "";
+let view = "", mode = "results";
 
 export async function renderJudging({ me, regs, content, msg, dlg, body, busy }) {
   const root = h("div", {}, "يجري التحميل…");
@@ -19,10 +19,17 @@ export async function renderJudging({ me, regs, content, msg, dlg, body, busy })
   let state, scores;
   async function load() {
     const col = collection(db, "scores");
-    const [s, list] = await Promise.all([getDoc(doc(db, "settings", "judging")), getDocs(canJudge(me.role) ? query(col, where("by", "==", me.uid)) : col)]);
+    const [s, list] = await Promise.all([getDoc(doc(db, "settings", "judging")), getDocs(!seesResults(me) ? query(col, where("by", "==", me.uid)) : col)]);
     state = s.data() || { stage: "closed", finalists: [] };
     scores = list.docs.map((d) => ({ id: d.id, ...d.data() }));
-    (canJudge(me.role) ? judge : results)();
+    show();
+  }
+  // من يجمع بين الإدارة والتحكيم ينتقل بين النتائج وبطاقاته
+  function show() {
+    const both = canJudge(me) && seesResults(me);
+    (canJudge(me) && (!both || mode === "cards") ? judge : results)();
+    if (both) root.prepend(h("div", { class: "modes", role: "group", "aria-label": "العرض" }, [["results", "إدارة التحكيم والنتائج"], ["cards", "بطاقاتي"]].map(([k, t]) =>
+      h("button", { class: "btn small " + (k === mode ? "" : "alt"), "aria-pressed": String(k === mode), onclick: () => { mode = k; notice(msg, ""); show(); } }, t))));
   }
   const entrants = regs.filter((r) => r.status === "accepted" && CRITERIA[r.track]);
 
@@ -47,12 +54,12 @@ export async function renderJudging({ me, regs, content, msg, dlg, body, busy })
 
   // ---------- الحكم ----------
   function judge() {
-    const stage = state.stage, mine = new Map(scores.filter((s) => s.stage === stage).map((s) => [s.code, s]));
+    const stage = state.stage, mine = new Map(scores.filter((s) => s.stage === stage && s.by === me.uid).map((s) => [s.code, s]));
     if (stage === "closed") return root.replaceChildren(h("div", { class: "notice warn" }, "التحكيم مغلق حاليًا. يفتحه رئيس المحور أو مدير النظام."), h("div", { class: "tools" }, refresh()));
     const list = entrants.filter((r) => stage !== "final" || state.finalists.includes(r.code));
     const tbody = h("tbody"), count = h("span", { class: "count", role: "status" });
     root.replaceChildren(h("h2", {}, STAGES[stage]),
-      h("p", { class: "hint" }, "قيّم وحدك، ولا تظهر لك درجات الحكام الآخرين. إذا أشرفت على المشروع أو لك صلة بالفريق فلا تقيّمه وأبلغ رئيس المحور."),
+      h("p", { class: "hint" }, (seesResults(me) ? "أكمل بطاقاتك قبل الاطلاع على النتائج حتى يبقى تقييمك مستقلًا. إذا" : "قيّم وحدك، ولا تظهر لك درجات الحكام الآخرين. إذا") + " أشرفت على المشروع أو لك صلة بالفريق فلا تقيّمه وأبلغ رئيس المحور."),
       filterBar(list, rows), h("div", { class: "tools" }, count, refresh()),
       h("div", { class: "scroll" }, h("table", {}, h("thead", {}, h("tr", {}, ["الفريق أو المشارك", "درجتك", "المسار والفئة", "القضاء"].map((t) => h("th", { scope: "col" }, t)))), tbody)));
     rows();
@@ -106,7 +113,7 @@ export async function renderJudging({ me, regs, content, msg, dlg, body, busy })
   // ---------- النتائج ----------
   function results() {
     view ||= state.stage === "final" ? "final" : "district";
-    const box = h("div"), runs = ["admin", "head"].includes(me.role);
+    const box = h("div"), runs = me.roles.some((x) => ["admin", "head"].includes(x));
     const pickView = h("select", { "aria-label": "المرحلة", onchange: () => { view = pickView.value; draw(); } });
     options(pickView, { district: STAGES.district, final: STAGES.final }); pickView.value = view;
     const title = h("h2", { class: "print-title" });
