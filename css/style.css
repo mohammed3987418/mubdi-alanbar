@@ -197,6 +197,9 @@ footer .wrap{display:flex;align-items:center;flex-wrap:wrap;justify-content:spac
 
 /* النماذج */
 .soft{background:#edf5f3}
+.rights{margin:0}
+.rights strong{color:var(--navy);display:inline-block}
+.admin footer img{mix-blend-mode:multiply}
 .soft footer{border-color:var(--line)}
 .form-page form{display:grid;grid-template-columns:14rem minmax(0,1fr);gap:0 2.5rem;align-items:start}
 .form-page form>section{padding-top:1.25rem}
