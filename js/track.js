@@ -1,7 +1,7 @@
 import { doc, getDoc, writeBatch, serverTimestamp } from "../vendor/firebase-firestore-lite.js";
 import { db, configured } from "./firebase.js";
-import { TRACKS, STATUS } from "./config.js";
-import { h, $, notice, explain, NOT_CONFIGURED, normalizeCode, fmtDate } from "./ui.js";
+import { TRACKS, STATUS, STAGES } from "./config.js";
+import { h, $, notice, explain, NOT_CONFIGURED, normalizeCode, fmtDate, fmtDay, fmtTime } from "./ui.js";
 import { prepareFile } from "./files.js";
 import { card } from "./card.js";
 
@@ -60,10 +60,13 @@ async function show(code) {
   if (!snap.exists()) return notice(msg, "لا يوجد طلب بهذا الرقم. تأكد من كتابته كما ظهر لك.");
   const t = snap.data();
   history.replaceState(null, "", "#" + code);
+  // الموعد إضافة للصفحة، فلا يمنع تعذّره عرض الحالة
+  const dates = t.status !== "accepted" ? [] : (await Promise.all(["final", "district"].map((s) => getDoc(doc(db, "schedule", `${s}_${code}`)).then((d) => d.data()).catch(() => null)))).filter(Boolean);
   view.append(...[
     card(code, [["المسار", TRACKS[t.track]], ["الحالة", STATUS[t.status]], ["آخر تحديث", fmtDate(t.updatedAt)]], t.track),
     t.status !== "rejected" && stages(t.status),
     h("p", { class: "verdict " + t.status }, t.status === "incomplete" && t.correctedAt ? `أرسلت الاستكمال في ${fmtDate(t.correctedAt)}، وهو بانتظار مراجعة المنسق.` : TEXT[t.status]),
+    dates.length > 0 && h("div", { class: "dates" }, dates.map((d) => h("div", {}, h("h2", {}, `موعدكم في ${STAGES[d.stage]}`), h("p", {}, h("strong", {}, `${fmtDay(d.day)}، الساعة ${fmtTime(d.time)}`)), h("p", {}, `المكان: ${d.place}`)))),
     t.note && h("div", { class: "notice " + (t.status === "incomplete" ? "warn" : "info") }, t.note),
     t.status === "incomplete" && !t.correctedAt && correctionForm(code, t.round),
     t.status === "accepted" && h("p", { class: "hint" }, "احضر معك هذه البطاقة مطبوعة أو على الهاتف، فرمزها يُمسح لتسجيل حضور الفريق."),

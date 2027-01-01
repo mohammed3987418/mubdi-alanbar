@@ -1,7 +1,7 @@
 import { test, before, after, beforeEach } from "node:test";
 import { readFileSync } from "node:fs";
 import { initializeTestEnvironment, assertFails, assertSucceeds } from "@firebase/rules-unit-testing";
-import { doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, collection, query, where, writeBatch, serverTimestamp, Timestamp, Bytes }
+import { doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, collection, query, where, limit, writeBatch, serverTimestamp, Timestamp, Bytes }
   from "firebase/firestore";
 
 const CODE = "RB-ABCDE-23456", YEAR = new Date().getUTCFullYear();
@@ -325,4 +325,52 @@ test("النتائج المعلنة وبيانات التواصل للمدير �
   const s = (over) => setDoc(doc(as("admin"), "settings/public"), { open: true, closesAt: null, message: "", ...over });
   await assertSucceeds(s({})); await assertSucceeds(s({ phone: "07801234567", districtAt: "2027-06-10", finalAt: "" }));
   for (const over of [{ phone: "123" }, { districtAt: "غدًا" }, { finalAt: 5 }]) await assertFails(s(over));
+});
+
+const accept = () => env.withSecurityRulesDisabled((c) => updateDoc(doc(c.firestore(), "registrations", CODE), { status: "accepted" }));
+test("الفحص الفني: النجاح يتبع القياسات", async () => {
+  const w = (uid, over = {}) => { const d = { stage: "district", code: CODE, district: "الرمادي", weight: 2000, length: 20, width: 19.5, start: true, safe: true, clean: true, pass: true, note: "", by: uid, byName: "اسم " + uid, at: serverTimestamp(), ...over };
+    return setDoc(doc(as(uid), "inspections", `${d.stage}_${d.code}`), d); };
+  await submit(anon());
+  await assertFails(w("tech"));
+  await accept();
+  for (const uid of ["admin", "head", "com", "tech", "ramadi"]) await assertSucceeds(w(uid));
+  for (const uid of ["sci", "dep", "falluja", "off"]) await assertFails(w(uid));
+  for (const over of [{ weight: 2001 }, { length: 20.1 }, { width: 21 }, { safe: false }, { pass: false }, { weight: 0, pass: true }, { weight: "1" }, { extra: 1 }]) await assertFails(w("tech", over));
+  await assertSucceeds(w("tech", { weight: 2100, pass: false }));
+  await assertFails(getDoc(doc(anon(), "inspections", "district_" + CODE))); await assertFails(getDocs(collection(as("falluja"), "inspections")));
+  await assertSucceeds(getDocs(query(collection(as("ramadi"), "inspections"), where("district", "==", "الرمادي"))));
+});
+test("المواعيد: يقرأها صاحب الرقم ولا تُسرد للزوار", async () => {
+  const w = (uid, over = {}) => { const d = { stage: "district", code: CODE, district: "الرمادي", day: "2027-06-10", time: "09:30", place: "قاعة المنتدى", by: uid, at: serverTimestamp(), ...over };
+    return setDoc(doc(as(uid), "schedule", `${d.stage}_${d.code}`), d); };
+  await submit(anon()); await assertFails(w("admin")); await accept();
+  for (const uid of ["admin", "head", "ramadi"]) await assertSucceeds(w(uid));
+  for (const uid of ["com", "sci", "falluja", "off"]) await assertFails(w(uid));
+  await assertFails(w("ramadi", { stage: "final" })); await assertSucceeds(w("head", { stage: "final" }));
+  for (const over of [{ day: "غدًا" }, { time: "25:00" }, { place: "" }, { note: "x" }, { district: "الفلوجة" }]) await assertFails(w("admin", over));
+  await assertSucceeds(getDoc(doc(anon(), "schedule", "district_" + CODE))); await assertSucceeds(getDoc(doc(anon(), "schedule", "district_RB-ZZZZZ-22222")));
+  await assertFails(getDocs(collection(anon(), "schedule"))); await assertSucceeds(getDocs(collection(as("sci"), "schedule")));
+  await assertFails(deleteDoc(doc(as("ramadi"), "schedule", "final_" + CODE))); await assertSucceeds(deleteDoc(doc(as("ramadi"), "schedule", "district_" + CODE)));
+});
+test("الاعتراضات: تسجيل ثم قرار موثّق", async () => {
+  const t = (m) => Timestamp.fromMillis(Date.now() + m * 6e4);
+  const w = (uid, over = {}) => setDoc(doc(collection(as(uid), "objections"), "o1"), { stage: "district", code: CODE, district: "الرمادي", announcedAt: t(-4), filedAt: t(0), incident: "خروج متزامن", rule: "", status: "open", decision: "", by: uid, byName: "اسم " + uid, at: serverTimestamp(), ...over });
+  const decide = (uid, over = {}) => updateDoc(doc(as(uid), "objections/o1"), { status: "accepted", decision: "تُعاد الجولة", decidedBy: uid, decidedByName: "اسم " + uid, decidedAt: serverTimestamp(), ...over });
+  await submit(anon()); await accept();
+  for (const over of [{ status: "accepted" }, { incident: "" }, { filedAt: t(-9) }, { district: "الفلوجة" }]) await assertFails(w("ramadi", over));
+  await assertFails(w("falluja")); await assertSucceeds(w("ramadi"));
+  for (const uid of ["ramadi", "sci", "off"]) await assertFails(decide(uid));
+  await assertFails(decide("com", { decision: "" })); await assertFails(decide("com", { incident: "تغيير النص" }));
+  await assertSucceeds(decide("com"));
+  await assertFails(getDoc(doc(anon(), "objections/o1"))); await assertFails(deleteDoc(doc(as("head"), "objections/o1"))); await assertSucceeds(deleteDoc(doc(as("admin"), "objections/o1")));
+});
+test("شاشة العرض: يقرأها الجميع ويكتبها من يدير القرعة", async () => {
+  const id = "district_school_الرمادي", w = (uid, over = {}, at = id) => setDoc(doc(as(uid), "displays", at), { stage: "district", category: "school", district: "الرمادي", order: ["1", "2"], names: { 1: "الصقور", 2: "النسور" }, results: {}, now: null, by: uid, at: serverTimestamp(), ...over });
+  for (const uid of ["admin", "head", "ramadi"]) await assertSucceeds(w(uid));
+  for (const uid of ["com", "sci", "falluja", "off"]) await assertFails(w(uid));
+  await assertFails(w("admin", { codes: [CODE] })); await assertFails(w("admin", {}, "x")); await assertFails(setDoc(doc(anon(), "displays", id), {}));
+  await assertSucceeds(getDoc(doc(anon(), "displays", id))); await assertFails(getDocs(collection(anon(), "displays"))); await assertSucceeds(getDocs(query(collection(anon(), "displays"), limit(40))));
+  await assertSucceeds(getDocs(collection(as("ramadi"), "displays")));
+  await assertFails(deleteDoc(doc(as("falluja"), "displays", id))); await assertSucceeds(deleteDoc(doc(as("ramadi"), "displays", id)));
 });

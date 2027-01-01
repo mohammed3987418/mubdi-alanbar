@@ -200,6 +200,88 @@ service cloud.firestore {
       allow delete: if hasRole(['admin', 'head']) || (isStaff() && resource.data.by == request.auth.uid);
     }
 
+    // ---------- الفحص الفني لروبوتات السومو ----------
+    function acceptedIn(code, district) {
+      let r = get(regPath(code)).data;
+      return r.status == 'accepted' && r.district == district;
+    }
+    match /inspections/{id} {
+      allow read: if canSee(resource.data.district);
+      allow create, update: if access(['admin', 'head', 'committee', 'technical'], request.resource.data.district)
+        && request.resource.data.keys().hasOnly(['stage', 'code', 'district', 'weight', 'length', 'width', 'start', 'safe', 'clean', 'pass', 'note', 'by', 'byName', 'at'])
+        && request.resource.data.stage in ['district', 'final']
+        && id == request.resource.data.stage + '_' + request.resource.data.code
+        && acceptedIn(request.resource.data.code, request.resource.data.district)
+        && request.resource.data.weight is int && request.resource.data.weight > 0 && request.resource.data.weight <= 20000
+        && request.resource.data.length is number && request.resource.data.length > 0 && request.resource.data.length <= 200
+        && request.resource.data.width is number && request.resource.data.width > 0 && request.resource.data.width <= 200
+        && request.resource.data.start is bool && request.resource.data.safe is bool && request.resource.data.clean is bool
+        // النجاح يتبع القياسات دائمًا، فلا يُسجَّل روبوت مخالف على أنه مجتاز
+        && request.resource.data.pass == (request.resource.data.weight <= 2000 && request.resource.data.length <= 20
+             && request.resource.data.width <= 20 && request.resource.data.start && request.resource.data.safe && request.resource.data.clean)
+        && text(request.resource.data.note, 0, 500)
+        && request.resource.data.by == request.auth.uid && request.resource.data.byName == me().name
+        && request.resource.data.at == request.time;
+      allow delete: if hasRole(['admin', 'head']);
+    }
+
+    // ---------- مواعيد الفرق: يقرأ الموعد من يملك رقم الطلب، كصفحة المتابعة ----------
+    match /schedule/{id} {
+      allow get: if true;
+      allow list: if canSee(resource.data.district);
+      allow create, update: if (request.resource.data.stage == 'district'
+            ? access(['admin', 'head'], request.resource.data.district) : hasRole(['admin', 'head']))
+        && request.resource.data.keys().hasOnly(['stage', 'code', 'district', 'day', 'time', 'place', 'by', 'at'])
+        && request.resource.data.stage in ['district', 'final']
+        && id == request.resource.data.stage + '_' + request.resource.data.code
+        && acceptedIn(request.resource.data.code, request.resource.data.district)
+        && request.resource.data.day.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && request.resource.data.time.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$')
+        && text(request.resource.data.place, 2, 150)
+        && request.resource.data.by == request.auth.uid && request.resource.data.at == request.time;
+      allow delete: if resource == null ? isStaff()
+        : (hasRole(['admin', 'head']) || (resource.data.stage == 'district' && coordinates(resource.data.district)));
+    }
+
+    // ---------- الاعتراضات: يسجلها الكادر، وتقررها إدارة المحور ----------
+    match /objections/{id} {
+      allow read: if canSee(resource.data.district);
+      allow create: if canSee(request.resource.data.district)
+        && request.resource.data.keys().hasOnly(['stage', 'code', 'district', 'announcedAt', 'filedAt', 'incident', 'rule', 'status', 'decision', 'by', 'byName', 'at'])
+        && request.resource.data.stage in ['district', 'final']
+        && acceptedIn(request.resource.data.code, request.resource.data.district)
+        && request.resource.data.announcedAt is timestamp && request.resource.data.filedAt is timestamp
+        && request.resource.data.filedAt >= request.resource.data.announcedAt
+        && text(request.resource.data.incident, 5, 1000) && text(request.resource.data.rule, 0, 300)
+        && request.resource.data.status == 'open' && request.resource.data.decision == ''
+        && request.resource.data.by == request.auth.uid && request.resource.data.byName == me().name
+        && request.resource.data.at == request.time;
+      allow update: if hasRole(['admin', 'head', 'committee'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'decision', 'decidedBy', 'decidedByName', 'decidedAt'])
+        && request.resource.data.status in ['accepted', 'rejected'] && text(request.resource.data.decision, 3, 1000)
+        && request.resource.data.decidedBy == request.auth.uid && request.resource.data.decidedByName == me().name
+        && request.resource.data.decidedAt == request.time;
+      allow delete: if isAdmin();
+    }
+
+    // ---------- شاشة العرض: أسماء الفرق ونتائج النزالات فقط، بلا أرقام طلبات ولا أسماء مشاركين ----------
+    match /displays/{id} {
+      allow get: if true;
+      allow list: if isStaff() || request.query.limit <= 40;
+      allow create, update: if access(['admin', 'head'], request.resource.data.district)
+        && request.resource.data.keys().hasOnly(['stage', 'category', 'district', 'order', 'names', 'results', 'now', 'by', 'at'])
+        && request.resource.data.stage in ['district', 'final']
+        && request.resource.data.category in ['school', 'university', 'graduate']
+        && text(request.resource.data.district, 0, 40)
+        && (request.resource.data.stage == 'final') == (request.resource.data.district == '')
+        && id == request.resource.data.stage + '_' + request.resource.data.category + '_' + request.resource.data.district
+        && request.resource.data.order is list && request.resource.data.order.size() <= 128
+        && request.resource.data.names is map && request.resource.data.results is map
+        && (request.resource.data.now == null || request.resource.data.now is map)
+        && request.resource.data.by == request.auth.uid && request.resource.data.at == request.time;
+      allow delete: if access(['admin', 'head'], resource.data.district);
+    }
+
     // ---------- النتائج المعلنة: ينشرها المدير وحده، بلا أسماء مشاركين ----------
     match /settings/results {
       allow get: if true;

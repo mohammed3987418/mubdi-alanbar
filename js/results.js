@@ -5,6 +5,7 @@ import { CATEGORIES, TRACKS, STAGES } from "./config.js";
 import { h, options, notice, explain, arDigits, fmtDate } from "./ui.js";
 import { winners, publicName, PLACES } from "./winners.js";
 import { certificate } from "./certificate.js";
+import { getObjections } from "./objections.js";
 import { trackTag } from "./card.js";
 
 export const seesCertificates = (me) => me.roles.some((x) => ["admin", "head", "committee", "department"].includes(x));
@@ -13,12 +14,13 @@ const SIGN = "mubdi-sign";
 export async function renderResults({ me, regs, content, msg, busy }) {
   const root = h("div", {}, "يجري التحميل…");
   content.append(root);
-  let scores, brackets, finalists, live, attended;
+  let openCases = 0, scores, brackets, finalists, live, attended;
   async function load() {
     const [s, b, j, p, a] = await Promise.all([getDocs(collection(db, "scores")), getDocs(collection(db, "brackets")), getDoc(doc(db, "settings", "judging")), getDoc(doc(db, "settings", "results")), getDocs(collection(db, "attendance"))]);
     scores = s.docs.map((d) => d.data()); brackets = b.docs.map((d) => d.data());
     finalists = j.data()?.finalists || []; live = p.data();
     attended = new Map();
+    openCases = (await getObjections({ me, seesAll: true }).catch(() => [])).filter((x) => x.status === "open").length;
     for (const d of a.docs) { const x = d.data(); attended.set(x.code, new Set([...(attended.get(x.code) || []), ...x.present])); }
   }
   const of = (stage) => winners(stage, regs, scores, finalists, brackets);
@@ -34,6 +36,7 @@ export async function renderResults({ me, regs, content, msg, busy }) {
       const list = of(pick.value), boxes = list.map(() => h("input", { type: "checkbox", checked: true }));
       box.replaceChildren(...[
         list.some((x) => x.pending) && h("div", { class: "notice warn" }, "بعض الفرق لم يكتمل تقييمها بعد، وقد يتغير الترتيب. راجع تبويب التحكيم قبل النشر."),
+        openCases > 0 && h("div", { class: "notice warn" }, `${arDigits(openCases)} اعتراض بانتظار القرار. يُوثَّق القرار قبل اعتماد النتائج.`),
         list.length ? h("div", { class: "scroll" }, h("table", {}, h("thead", {}, h("tr", {}, ["نشر", "الفريق أو المشروع", "النتيجة", "المسار والفئة", "القضاء"].map((t) => h("th", { scope: "col" }, t)))),
           h("tbody", {}, list.map((x, i) => h("tr", {}, h("td", {}, (boxes[i].setAttribute("aria-label", `نشر ${publicName(x.reg)}`), boxes[i])), h("td", {}, h("strong", {}, publicName(x.reg))), h("td", {}, PLACES[x.place] || "متأهل"),
             h("td", {}, trackTag(x.reg.track), ` ${CATEGORIES[x.reg.category]}`), h("td", {}, x.reg.district)))))) : h("p", {}, "لا توجد نتائج مكتملة لهذه المرحلة بعد."),

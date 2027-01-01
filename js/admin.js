@@ -10,12 +10,16 @@ import { codeEl, trackTag } from "./card.js";
 import { renderJudging, canJudge, seesResults } from "./judging.js";
 import { renderBackup } from "./backup.js";
 import { renderSumo } from "./sumo.js";
+import { renderInspections } from "./inspect.js";
+import { renderSchedule, renderMessages, seesMessages } from "./schedule.js";
+import { renderObjections } from "./objections.js";
+import { renderBadges } from "./badges.js";
 import { renderAttendance, stopCamera } from "./attendance.js";
 import { renderResults, seesCertificates } from "./results.js";
 
 const msg = $("#msg"), dlg = $("#dlg"), body = $("#dlgBody"), content = $("#content");
 let auth, me, regs = [], dupes = new Map(), blobs = [], tab = "regs";
-const trackView = {}; // القسم المفتوح داخل صفحة كل مسار
+const opened = {}; // القسم المفتوح داخل كل صفحة
 // اللجنتان العلمية والفنية: اطلاع وتوصية، دون وثائق شخصية أو تغيير حالة
 const has = (...roles) => roles.some((x) => me.roles.includes(x));
 const seesAll = () => has("admin", "head", "committee", "scientific", "technical", "department");
@@ -86,7 +90,7 @@ const visible = () => {
 
 // ---------- العرض ----------
 function render() {
-  const tabs = { regs: "الطلبات", stats: "الإحصائيات", ...((canJudge(me) || seesResults(me)) && { judging: "التحكيم" }), attend: "الحضور", ...(seesCertificates(me) && { results: "النتائج والشهادات" }), ...(me.role === "admin" && { staff: "الكادر", settings: "إعدادات التسجيل", backup: "نسخة احتياطية" }) };
+  const tabs = { regs: "الطلبات", stats: "الإحصائيات", ...((canJudge(me) || seesResults(me)) && { judging: "التحكيم" }), attend: "الحضور", schedule: "المواعيد", objections: "الاعتراضات", ...(seesCertificates(me) && { results: "النتائج والشهادات" }), ...(me.role === "admin" && { staff: "الكادر", settings: "إعدادات التسجيل", backup: "نسخة احتياطية" }) };
   const button = ([k, t], cls) => h("button", { class: cls, role: "tab", "aria-selected": String(k === tab), onclick: () => { tab = k; notice(msg, ""); render(); } }, t);
   $("#tabs").replaceChildren(...Object.entries(tabs).map((x) => button(x)));
   $("#trackTabs").replaceChildren(...Object.entries(TRACKS).map((x) => button(x, "k-" + x[0])));
@@ -96,27 +100,38 @@ function render() {
   const ctx = { me, regs, content, msg, dlg, body, busy, seesAll: seesAll() };
   $("#panel [aria-selected=true]")?.scrollIntoView({ block: "nearest", inline: "center" });
   if (TRACKS[tab]) return renderTrack(tab, ctx);
-  ({ regs: renderRegs, stats: renderStats, judging: () => renderJudging(ctx), attend: () => renderAttendance(ctx), results: () => renderResults(ctx), staff: renderStaff, settings: renderSettings, backup: () => renderBackup({ ...ctx, csv: (list) => "\ufeff" + csvLines(list).join("\r\n") }) })[tab]();
+  ({ regs: renderRegs, stats: renderStats, judging: () => renderJudging(ctx), attend: () => sections({ attend: ["تسجيل الحضور", renderAttendance], badges: ["باجات المشاركين", renderBadges] }, ctx),
+    schedule: () => sections({ dates: ["المواعيد", renderSchedule], ...(seesMessages(me) && { messages: ["رسائل واتساب", renderMessages] }) }, ctx), objections: () => renderObjections(ctx), results: () => renderResults(ctx), staff: renderStaff, settings: renderSettings, backup: () => renderBackup({ ...ctx, csv: (list) => "\ufeff" + csvLines(list).join("\r\n") }) })[tab]();
+}
+
+// أقسام داخل الصفحة الواحدة: { المفتاح: [العنوان، دالة العرض] }
+function sections(parts, ctx) {
+  const view = parts[opened[tab]] ? opened[tab] : Object.keys(parts)[0], box = h("div");
+  if (Object.keys(parts).length > 1) content.append(h("div", { class: "modes", role: "group", "aria-label": "القسم" }, Object.entries(parts).map(([k, [t]]) =>
+    h("button", { class: "btn small " + (k === view ? "" : "alt"), "aria-pressed": String(k === view), onclick: () => { opened[tab] = k; notice(msg, ""); render(); } }, t))));
+  content.append(box);
+  return parts[view][1]({ ...ctx, content: box });
 }
 
 // صفحة المسار: أعداده، ثم المنافسة أو قائمة فرقه
 function renderTrack(track, ctx) {
-  const list = regs.filter((r) => r.track === track), contest = track === "sumo" ? "النزالات" : canJudge(me) || seesResults(me) ? "التحكيم" : null;
-  const n = (ok) => list.filter(ok).length, view = contest ? trackView[track] || "contest" : "teams", box = h("div");
+  const list = regs.filter((r) => r.track === track);
+  const n = (ok) => list.filter(ok).length;
   const figure = (value, label) => h("div", {}, h("b", {}, arDigits(value)), label);
   content.append(h("div", { class: "track-head k-" + track }, h("h2", {}, TRACKS[track]), h("div", { class: "figures" },
       figure(list.length, "كل الطلبات"), figure(n((r) => r.status === "accepted"), "مقبول"), figure(n((r) => !["accepted", "rejected"].includes(r.status)), "قيد المراجعة"),
-      figure(list.filter((r) => r.status === "accepted").reduce((s, r) => s + r.members.length, 0), "مشارك مقبول"))),
-    contest ? h("div", { class: "modes", role: "group", "aria-label": "القسم" }, [["contest", contest], ["teams", "الفرق"]].map(([k, t]) =>
-      h("button", { class: "btn small " + (k === view ? "" : "alt"), "aria-pressed": String(k === view), onclick: () => { trackView[track] = k; notice(msg, ""); render(); } }, t))) : "", box);
-  if (view === "contest") return track === "sumo" ? renderSumo({ ...ctx, content: box }) : renderJudging({ ...ctx, content: box, track });
+      figure(list.filter((r) => r.status === "accepted").reduce((s, r) => s + r.members.length, 0), "مشارك مقبول"))));
+  return sections({ ...(track === "sumo" ? { contest: ["النزالات", renderSumo], inspect: ["الفحص الفني", renderInspections] } : (canJudge(me) || seesResults(me)) && { contest: ["التحكيم", (c) => renderJudging({ ...c, track })] }),
+    teams: ["الفرق", (c) => renderTeams(track, list, c.content)] }, ctx);
+}
+function renderTeams(track, list, box) {
   box.append(h("div", { class: "tools" }, h("span", { class: "count" }, "اضغط على اسم الفريق لفتح طلبه."),
       h("button", { class: "btn alt small", onclick: (e) => busy(e.target, load) }, "تحديث"),
       h("button", { class: "btn alt small", onclick: () => { Object.assign(filters, { q: "", district: "", category: "", status: "", track }); tab = "regs"; render(); } }, "بحث وتصدير")),
     h("div", { class: "scroll" }, h("table", {}, h("thead", {}, h("tr", {}, ["الفريق أو المشارك", "الحالة", "الفئة", "القضاء والجهة"].map((t) => h("th", { scope: "col" }, t)))),
       h("tbody", {}, list.map((r) => h("tr", {}, h("td", {}, h("button", { class: "link", onclick: () => open(r) }, h("strong", {}, r.teamName || r.members[0].name)), r.projectTitle && h("div", {}, r.projectTitle), h("div", { class: "opt" }, codeEl(r.code))),
         h("td", {}, h("span", { class: "pill " + r.status }, STATUS[r.status]), corrected(r) && h("span", { class: "flag" }, "وصل الاستكمال")), h("td", {}, CATEGORIES[r.category]), h("td", {}, r.district, h("div", {}, r.entityName)))),
-        !list.length && h("tr", {}, h("td", { colSpan: 4 }, "لم يصل أي طلب في هذا المسار بعد.")))))); 
+        !list.length && h("tr", {}, h("td", { colSpan: 4 }, "لم يصل أي طلب في هذا المسار بعد."))))));
 }
 
 function renderRegs() {
@@ -314,7 +329,8 @@ async function remove(r) {
   const batch = writeBatch(db);
   for (const sub of ["files", "log"]) (await getDocs(collection(db, "registrations", r.code, sub))).forEach((d) => batch.delete(d.ref));
   (await getDocs(query(collection(db, "scores"), where("code", "==", r.code)))).forEach((d) => batch.delete(d.ref));
-  for (const s of ["district", "final"]) batch.delete(doc(db, "attendance", `${s}_${r.code}`));
+  (await getDocs(query(collection(db, "objections"), where("code", "==", r.code)))).forEach((d) => batch.delete(d.ref));
+  for (const s of ["district", "final"]) for (const name of ["attendance", "inspections", "schedule"]) batch.delete(doc(db, name, `${s}_${r.code}`));
   batch.delete(doc(db, "tracking", r.code));
   batch.delete(doc(db, "registrations", r.code));
   await batch.commit();

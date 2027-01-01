@@ -2,7 +2,7 @@ import qrcode from "../vendor/qrcode.js";
 import { h } from "./ui.js";
 import { TRACKS } from "./config.js";
 
-function qrSvg(text) {
+export function qrSvg(text) {
   const qr = qrcode(0, "M");
   qr.addData(text);
   qr.make();
@@ -24,13 +24,16 @@ export const trackTag = (track) => h("span", { class: "tag k-" + track }, TRACKS
 export const codeEl = (code) => h("bdi", { class: "code" }, code);
 
 // الرقم بعد # لا يُرسل إلى الخادم
-export function card(code, rows, track = "") {
+export function trackUrl(code) {
   const url = new URL("track.html", location.href);
   url.search = "";
   url.hash = code;
+  return url.href;
+}
+export function card(code, rows, track = "") {
   return h("div", { class: "card" + (track && ` k-${track}`) },
     h("div", { class: "top" }, h("img", { src: "assets/anbar-logo.webp", width: 56, height: 56, alt: "شعار محافظة الأنبار" }), "مبدع الأنبار، محور البرمجة والروبوت"),
     h("dl", {}, h("dt", {}, "رقم الطلب"), h("dd", {}, codeEl(code)),
       rows.filter(([, v]) => v).map(([k, v]) => [h("dt", {}, k), h("dd", {}, v)])),
-    qrSvg(url.href));
+    qrSvg(trackUrl(code)));
 }

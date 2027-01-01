@@ -15,7 +15,7 @@ export function renderBackup({ me, content, msg, busy, csv }) {
   const showLast = () => { const t = Number(localStorage.getItem(LAST)); last.textContent = t ? `آخر نسخة نُزّلت من هذا الجهاز: ${fmtDate(new Date(t))}.` : "لم تُنزَّل أي نسخة من هذا الجهاز بعد."; };
   try { showLast(); } catch { /* التخزين ممنوع */ }
   content.append(h("h2", {}, "النسخة الاحتياطية"),
-    h("p", {}, "ملف ZIP واحد فيه الطلبات وسجلاتها، ودرجات الحكام، وجداول السومو، والحضور، والنتائج، والكادر، والإعدادات."),
+    h("p", {}, "ملف ZIP واحد فيه الطلبات وسجلاتها، ودرجات الحكام، وجداول السومو، والحضور، والفحص الفني، والمواعيد، والاعتراضات، والنتائج، والكادر، والإعدادات."),
     h("label", { class: "check" }, files, h("span", {}, "مع صور البطاقات والوثائق ", h("span", { class: "opt" }, "(حجم أكبر ووقت أطول)"))),
     h("div", { class: "actions" }, go), bar, step, last,
     h("div", { class: "notice warn" }, "في الملف بيانات شخصية للطلاب، وبعضهم قاصرون. احفظه في حاسوبك أو في ذاكرة خارجية عندك، ولا ترسله في واتساب أو البريد."));
@@ -28,9 +28,13 @@ export function renderBackup({ me, content, msg, busy, csv }) {
     try {
       step.textContent = "يجري نسخ البيانات…";
       const all = async (name) => (await getDocs(collection(db, name))).docs;
+      const MORE = { inspections: "الفحص الفني", schedule: "المواعيد", objections: "الاعتراضات", displays: "شاشة العرض" }, skipped = [];
       const [regs, ...rest] = await Promise.all(["registrations", "scores", "brackets", "attendance", "staff"].map(all));
+      // الأقسام الأحدث: إذا لم تُنشر قواعدها بعد فهي فارغة أصلًا، ويُذكر ذلك في الملخص
+      const more = await Promise.all(Object.keys(MORE).map((name) => all(name).catch((err) => { if (err.code !== "permission-denied") throw err; skipped.push(MORE[name]); return []; })));
       const table = (docs) => Object.fromEntries(docs.map((d) => [d.id, pack(d.data())]));
       ["scores", "brackets", "attendance", "staff"].forEach((name, i) => { out[name] = table(rest[i]); });
+      Object.keys(MORE).forEach((name, i) => { out[name] = table(more[i]); });
       out.settings = {};
       for (const id of ["public", "judging", "results"]) { const d = await getDoc(doc(db, "settings", id)); if (d.exists()) out.settings[id] = pack(d.data()); }
       out.registrations = {};
@@ -62,7 +66,7 @@ export function renderBackup({ me, content, msg, busy, csv }) {
       }
       try { await Promise.all(Array.from({ length: 4 }, worker)); } catch (err) { failed = true; queue.length = 0; throw err; }
       const list = regs.map((d) => ({ code: d.id, ...d.data() })).sort((a, b) => a.createdAt.toMillis() - b.createdAt.toMillis());
-      const summary = `طلبات: ${list.length}، بطاقات تحكيم: ${Object.keys(out.scores).length}، جداول سومو: ${Object.keys(out.brackets).length}، تسجيلات حضور: ${Object.keys(out.attendance).length}، حسابات كادر: ${Object.keys(out.staff).length}، مرفقات: ${files.checked ? count : "غير مشمولة"}`;
+      const summary = `طلبات: ${list.length}، بطاقات تحكيم: ${Object.keys(out.scores).length}، جداول سومو: ${Object.keys(out.brackets).length}، تسجيلات حضور: ${Object.keys(out.attendance).length}، حسابات كادر: ${Object.keys(out.staff).length}، فحوص فنية: ${Object.keys(out.inspections).length}، مواعيد: ${Object.keys(out.schedule).length}، اعتراضات: ${Object.keys(out.objections).length}، مرفقات: ${files.checked ? count : "غير مشمولة"}${skipped.length ? `، أقسام لم تُقرأ لأن قواعدها غير منشورة: ${skipped.join("، ")}` : ""}`;
       const blob = new Blob(zip([["اقرأني.txt", `\ufeffنسخة احتياطية من نظام تسجيل مبدع الأنبار\r\nالتاريخ: ${fmtDate(now)}\r\n${summary}\r\n\r\nالطلبات.csv يُفتح في Excel.\r\nbackup.json فيه كل البيانات كاملة للاسترجاع، فلا تعدّله.\r\nكلمات المرور ليست في النسخة.\r\n`],
         ["الطلبات.csv", csv(list)], ["backup.json", JSON.stringify(out)], ...entries], now), { type: "application/zip" });
       const pad = (n) => String(n).padStart(2, "0"), url = URL.createObjectURL(blob);

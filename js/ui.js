@@ -22,6 +22,10 @@ export const latinDigits = (v) => String(v)
 const dateFmt = new Intl.DateTimeFormat("ar-IQ-u-nu-arab", { dateStyle: "long", timeStyle: "short", timeZone: "Asia/Baghdad" });
 export const fmtDate = (ts) => (ts ? dateFmt.format(ts.toDate ? ts.toDate() : ts) : "");
 
+const dayFmt = new Intl.DateTimeFormat("ar-IQ-u-nu-arab", { dateStyle: "full", timeZone: "UTC" });
+export const fmtDay = (v) => dayFmt.format(new Date(v + "T00:00:00Z"));
+export const fmtTime = (v) => { const [a, b] = v.split(":").map(Number); return arDigits(`${a % 12 || 12}:${String(b).padStart(2, "0")}`) + (a < 12 ? " ص" : " م"); };
+
 export function options(select, map, placeholder) {
   const entries = Array.isArray(map) ? map.map((v) => [v, v]) : Object.entries(map);
   select.replaceChildren(
