@@ -21,6 +21,8 @@
 <div class="actions"><a class="btn" href="register.html">سجّل الآن</a><a class="btn alt" href="track.html">تابع طلبك</a></div>
 <p class="only">المشاركة لمحافظة الأنبار فقط</p>
 <p class="live" id="state" role="status">التسجيل إلكتروني فقط عبر هذا الموقع.</p>
+<div class="countdown" id="countdown" hidden></div>
+<a class="announce" id="announce" href="results.html" hidden>أُعلنت النتائج، شاهدها الآن</a>
 </div>
 <figure class="arena">
 <canvas id="ring" width="10" height="10" role="img" aria-label="نزال سومو متحرك بين روبوتين داخل حلبة دائرية"></canvas>
@@ -86,15 +88,23 @@
 <section class="wrap">
 <h2>اختر مسارك</h2>
 <ul class="tracks">
-<li class="t-sumo"><a href="register.html?track=sumo"><h3>بطولة السومو</h3><p>روبوت ذاتي الحركة يدفع منافسه خارج الحلبة ويبقى داخلها.</p><p class="who">فريق من اثنين أو ثلاثة</p><svg viewBox="0 0 320 170" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="160" cy="124" rx="152" ry="36" fill="#0d1f2f" stroke="#fff" stroke-width="5"/><g transform="translate(112 92)"><path d="M-34 24V-6a8 8 0 0 1 8-8H16a8 8 0 0 1 8 8l14 30z" fill="#f5b041" stroke="none"/><circle cx="-20" cy="28" r="10" fill="#17324d"/><circle cx="12" cy="28" r="10" fill="#17324d"/><path d="M-4 -14V-28" /><circle cx="-4" cy="-32" r="4" fill="#f5b041"/><circle cx="8" cy="4" r="5" fill="#fff" stroke="none"/></g><g transform="translate(208 92) scale(-1 1)"><path d="M-34 24V-6a8 8 0 0 1 8-8H16a8 8 0 0 1 8 8l14 30z" fill="#62d2c0" stroke="none"/><circle cx="-20" cy="28" r="10" fill="#17324d"/><circle cx="12" cy="28" r="10" fill="#17324d"/><path d="M-4 -14V-28" /><circle cx="-4" cy="-32" r="4" fill="#62d2c0"/><circle cx="8" cy="4" r="5" fill="#fff" stroke="none"/></g></g></svg><span class="go">سجّل في هذا المسار</span></a></li>
-<li class="t-systems"><a href="register.html?track=systems"><h3>الأنظمة الإلكترونية</h3><p>مشروع سوفت وير أو هارد وير يعمل، تختار فكرته وتحضّره مسبقًا.</p><p class="who">فردي، أو فريق إلى ثلاثة</p><svg viewBox="0 0 320 170" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M115 62H70V30H22M115 85H12M115 108H70v32H22M205 62h45V30h48M205 85h103M205 108h45v32h48"/><path d="M134 40V22M134 130v18"/><path d="M151 40V22M151 130v18"/><path d="M169 40V22M169 130v18"/><path d="M186 40V22M186 130v18"/><rect x="115" y="40" width="90" height="90" rx="12" fill="#00695c" stroke="#17324d"/><path d="M147 70l-15 15 15 15M173 70l15 15-15 15" stroke="#fff" stroke-width="5"/><path d="M166 64l-12 42" stroke="#f5b041" stroke-width="5"/></g><g fill="#00695c"><circle cx="18" cy="30" r="7"/><circle cx="302" cy="30" r="7"/><circle cx="18" cy="140" r="7"/><circle cx="302" cy="140" r="7"/></g><circle cx="12" cy="85" r="7" fill="#f5b041"/><circle cx="308" cy="85" r="7" fill="#f5b041"/></svg><span class="go">سجّل في هذا المسار</span></a></li>
-<li class="t-robots"><a href="register.html?track=robots"><h3>الروبوتات</h3><p>روبوت يؤدي وظيفة من اختيارك، مثل ذراع آلية أو متتبع خط أو روبوت خدمة.</p><p class="who">فردي، أو فريق إلى ثلاثة</p><svg viewBox="0 0 320 170" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M30 160H290"/><path d="M76 160v-18a10 10 0 0 1 10-10h48a10 10 0 0 1 10 10v18z" fill="#17324d"/><path d="M110 130L84 58M84 58L186 34M186 34L226 82" stroke-width="15"/><path d="M110 130L84 58M84 58L186 34M186 34L226 82" stroke="#fff" stroke-width="3"/><path d="M226 82l-14 20 8 12M226 82l22 10-2 15" stroke-width="5"/><rect x="214" y="122" width="38" height="38" rx="5" fill="#00695c"/></g><g fill="#fff" stroke="#17324d" stroke-width="4"><circle cx="110" cy="130" r="10"/><circle cx="84" cy="58" r="11"/><circle cx="186" cy="34" r="10"/><circle cx="226" cy="82" r="7"/></g></svg><span class="go">سجّل في هذا المسار</span></a></li>
-<li class="t-challenge"><a href="register.html?track=challenge"><h3>تحدّي حل المشاكل</h3><p>نموذج يحل مشكلة من واقع الأنبار، تطرحها اللجنة عند بدء المنافسة.</p><p class="who">فريق من اثنين أو ثلاثة</p><svg viewBox="0 0 320 170" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M308 92c-20-60-70-70-84-28s34 76 58 44-44-88-82-54-16 92 26 88 30-96-22-98-64 58-36 86 62 4 46-32-62-22-76 4-20 0-30 0H92" stroke="#7fd1c4"/></g><circle cx="52" cy="102" r="38" fill="#f5b041"/><path d="M35 103l12 13 23-27" fill="none" stroke="#17324d" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="go">سجّل في هذا المسار</span></a></li>
+<li class="t-sumo"><a href="register.html?track=sumo"><h3>بطولة السومو</h3><p>روبوت ذاتي الحركة يدفع منافسه خارج الحلبة ويبقى داخلها.</p><p class="who">فريق من اثنين أو ثلاثة</p><svg viewBox="0 0 320 170" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="160" cy="124" rx="152" ry="36" fill="#0d1f2f" stroke="#fff" stroke-width="5"/><g transform="translate(112 92)"><path d="M-34 24V-6a8 8 0 0 1 8-8H16a8 8 0 0 1 8 8l14 30z" fill="#fff" stroke="none"/><circle cx="-20" cy="28" r="10" fill="#17324d" stroke="#fff"/><circle cx="12" cy="28" r="10" fill="#17324d" stroke="#fff"/><path d="M-4 -14V-28" /><circle cx="-4" cy="-32" r="4" fill="#fff"/><circle cx="8" cy="4" r="5" fill="#17324d" stroke="none"/></g><g transform="translate(208 92) scale(-1 1)"><path d="M-34 24V-6a8 8 0 0 1 8-8H16a8 8 0 0 1 8 8l14 30z" fill="#62d2c0" stroke="none"/><circle cx="-20" cy="28" r="10" fill="#17324d" stroke="#fff"/><circle cx="12" cy="28" r="10" fill="#17324d" stroke="#fff"/><path d="M-4 -14V-28" /><circle cx="-4" cy="-32" r="4" fill="#62d2c0"/><circle cx="8" cy="4" r="5" fill="#17324d" stroke="none"/></g></g></svg><span class="go">سجّل في هذا المسار</span></a></li>
+<li class="t-systems"><a href="register.html?track=systems"><h3>الأنظمة الإلكترونية</h3><p>مشروع سوفت وير أو هارد وير يعمل، تختار فكرته وتحضّره مسبقًا.</p><p class="who">فردي، أو فريق إلى ثلاثة</p><svg viewBox="0 0 320 170" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M115 62H70V30H22M115 85H12M115 108H70v32H22M205 62h45V30h48M205 85h103M205 108h45v32h48"/><path d="M134 40V22M134 130v18"/><path d="M151 40V22M151 130v18"/><path d="M169 40V22M169 130v18"/><path d="M186 40V22M186 130v18"/><rect x="115" y="40" width="90" height="90" rx="12" fill="#1f5f9e" stroke="#17324d"/><path d="M147 70l-15 15 15 15M173 70l15 15-15 15" stroke="#fff" stroke-width="5"/><path d="M166 64l-12 42" stroke="#f5b041" stroke-width="5"/></g><g fill="#1f5f9e"><circle cx="18" cy="30" r="7"/><circle cx="302" cy="30" r="7"/><circle cx="18" cy="140" r="7"/><circle cx="302" cy="140" r="7"/></g><circle cx="12" cy="85" r="7" fill="#f5b041"/><circle cx="308" cy="85" r="7" fill="#f5b041"/></svg><span class="go">سجّل في هذا المسار</span></a></li>
+<li class="t-robots"><a href="register.html?track=robots"><h3>الروبوتات</h3><p>روبوت يؤدي وظيفة من اختيارك، مثل ذراع آلية أو متتبع خط أو روبوت خدمة.</p><p class="who">فردي، أو فريق إلى ثلاثة</p><svg viewBox="0 0 320 170" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M30 160H290"/><path d="M76 160v-18a10 10 0 0 1 10-10h48a10 10 0 0 1 10 10v18z" fill="#217a41"/><path d="M110 130L84 58M84 58L186 34M186 34L226 82" stroke-width="15"/><path d="M110 130L84 58M84 58L186 34M186 34L226 82" stroke="#fff" stroke-width="3"/><path d="M226 82l-14 20 8 12M226 82l22 10-2 15" stroke-width="5"/><rect x="214" y="122" width="38" height="38" rx="5" fill="#f5b041"/></g><g fill="#fff" stroke="#17324d" stroke-width="4"><circle cx="110" cy="130" r="10"/><circle cx="84" cy="58" r="11"/><circle cx="186" cy="34" r="10"/><circle cx="226" cy="82" r="7"/></g></svg><span class="go">سجّل في هذا المسار</span></a></li>
+<li class="t-challenge"><a href="register.html?track=challenge"><h3>تحدّي حل المشاكل</h3><p>نموذج يحل مشكلة من واقع الأنبار، تطرحها اللجنة عند بدء المنافسة.</p><p class="who">فريق من اثنين أو ثلاثة</p><svg viewBox="0 0 320 170" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M308 92c-20-60-70-70-84-28s34 76 58 44-44-88-82-54-16 92 26 88 30-96-22-98-64 58-36 86 62 4 46-32-62-22-76 4-20 0-30 0H92" stroke="#cbb5ee"/></g><circle cx="52" cy="102" r="38" fill="#f5b041"/><path d="M35 103l12 13 23-27" fill="none" stroke="#17324d" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="go">سجّل في هذا المسار</span></a></li>
 </ul>
 </section>
 <section class="wrap terms">
 <h2>شروط كل مسار</h2>
 <div id="terms"></div>
+</section>
+<section class="wrap plan">
+<h2>مراحل المسابقة</h2>
+<ol id="plan">
+<li><h3>التسجيل</h3><p class="when" id="whenReg">عبر هذا الموقع</p><p>تملأ الاستمارة وترفق الوثائق.</p></li>
+<li><h3>تصفيات الأقضية</h3><p class="when" id="whenDistrict">يُعلن الموعد لاحقًا</p><p>تتنافس فرق كل قضاء ضمن فئتها.</p></li>
+<li><h3>نهائي المحافظة</h3><p class="when" id="whenFinal">يُعلن الموعد لاحقًا</p><p>يلتقي المتأهلون من كل الأقضية.</p></li>
+</ol>
 </section>
 <section class="route"><div class="wrap">
 <h2>من الاستمارة إلى القبول</h2>
@@ -118,12 +128,26 @@
 <aside><h2>جهّز قبل البدء</h2>
 <ul>
 <li>صورة البطاقة الوطنية لكل طالب، أو وثيقة التخرج لكل متخرج.</li>
-<li>موافقة ولي الأمر لكل من هو دون ١٨ سنة.</li>
+<li>موافقة ولي الأمر لكل من هو دون ١٨ سنة. <a href="consent.html">اطبع النموذج</a></li>
 <li>هاتف عليه واتساب لممثل الفريق.</li>
 </ul>
 <a class="btn" href="register.html">ابدأ التسجيل</a>
 <p>رقم الطلب يؤكد استلام الاستمارة فقط، ويتأكد القبول عند صدور القوائم المعتمدة.</p></aside>
 </section>
+<section class="faq"><div class="wrap">
+<div><h2>أسئلة شائعة</h2><div id="contact" hidden><p>لم تجد جوابك؟ تواصل مع اللجنة.</p><div class="actions"><a class="btn" id="contactWa" target="_blank" rel="noopener noreferrer">راسلنا عبر واتساب</a><a class="btn alt" id="contactTel"></a></div></div></div>
+<div>
+<details><summary>هل أستطيع المشاركة وحدي؟</summary><p>نعم في مساري الأنظمة الإلكترونية والروبوتات. أما السومو وتحدي حل المشاكل فلفريق من اثنين أو ثلاثة.</p></details>
+<details><summary>هل أشارك في أكثر من مسار؟</summary><p>لا. لكل مشارك مسار واحد وفريق واحد وجهة تسجيل واحدة.</p></details>
+<details><summary>هل يمكن أن يضم الفريق طلاب مدرسة وجامعة؟</summary><p>لا. أعضاء الفريق من الفئة نفسها، لأن لكل فئة منافسة مستقلة.</p></details>
+<details><summary>هل أحتاج إلى مشروع جاهز عند التسجيل؟</summary><p>في الأنظمة الإلكترونية والروبوتات تكتب ملخص مشروعك نصًا في الاستمارة. السومو وتحدي حل المشاكل لا يحتاجان إلى ملخص مشروع.</p></details>
+<details><summary>هل يُسمح بالذكاء الاصطناعي والقطع الجاهزة؟</summary><p>نعم في الأنظمة الإلكترونية، مع توضيح ما استخدمته وما أضافه الفريق. وفي الروبوتات تُسمح القطع والمكتبات الجاهزة مع توضيح عملكم. أما في تحدي حل المشاكل فتُمنع مولّدات الحلول أثناء التنفيذ.</p></details>
+<details><summary>عمري دون ١٨ سنة، ماذا أحتاج؟</summary><p>صورة بطاقتك الوطنية، وهاتف ولي أمرك، وموافقته موقّعة. <a href="consent.html">اطبع نموذج الموافقة</a>، ثم صوّره بعد التوقيع وارفعه مع الاستمارة.</p></details>
+<details><summary>كيف أعرف نتيجة طلبي؟</summary><p>افتح <a href="track.html">متابعة طلب</a> واكتب رقم الطلب الذي ظهر لك بعد الإرسال.</p></details>
+<details><summary>ضاع رقم الطلب، ماذا أفعل؟</summary><p>راجع منسق قضائك أو جهة تسجيلك ليبحثوا عن الطلب باسمك. لا ترسل استمارة ثانية.</p></details>
+<details><summary>أخطأت في بيانات الاستمارة بعد إرسالها؟</summary><p>أبلغ منسق قضائك ليصححها. لا ترسل استمارة ثانية.</p></details>
+</div>
+</div></section>
 </main>
 <footer><div class="wrap"><div class="org"><img src="assets/anbar-logo.webp" width="72" height="72" alt="" loading="lazy"><span>محافظة الأنبار، قسم شؤون الإبداع والابتكار<br>مبدع الأنبار، محور البرمجة والروبوت</span></div><a href="admin.html">دخول الكادر</a></div></footer>
 <script type="module" src="js/home.js"></script>

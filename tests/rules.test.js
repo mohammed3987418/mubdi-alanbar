@@ -284,3 +284,45 @@ test("الأدوار الإضافية تجمع الصلاحيات ولا تتج�
   await assertSucceeds(setDoc(doc(as("admin"), "scores/district_RB-ABCDE-23458_admin"), { stage: "district", code: "RB-ABCDE-23458", track: "robots", by: "admin", byName: "اسم admin",
     marks: { impact: 1, originality: 1, performance: 1, testing: 1, discussion: 1 }, total: 5, note: "", at: serverTimestamp() }));
 });
+
+test("جدول السومو: المدير ورئيس المحور، والمنسق لقضائه", async () => {
+  const b = (uid, over = {}, id) => { const d = { stage: "district", category: "school", district: "الرمادي", order: [CODE, ""], names: {}, results: {}, by: uid, at: serverTimestamp(), ...over };
+    return setDoc(doc(as(uid), "brackets", id || `${d.stage}_${d.category}_${d.district}`), d); };
+  for (const uid of ["admin", "head", "ramadi"]) await assertSucceeds(b(uid));
+  for (const uid of ["com", "sci", "tech", "dep", "falluja", "off"]) await assertFails(b(uid));
+  await assertSucceeds(b("head", { stage: "final", district: "" }));
+  await assertFails(b("ramadi", { stage: "final", district: "" }));
+  for (const over of [{ stage: "final" }, { district: "" }, { order: [CODE] }, { by: "x" }, { category: "x" }, { extra: 1 }]) await assertFails(b("head", over));
+  await assertFails(b("ramadi", {}, "district_school_الفلوجة"));
+  await assertSucceeds(updateDoc(doc(as("ramadi"), "brackets/district_school_الرمادي"), { "results.r0m0": { w: 0, s: "2-0", note: "" }, by: "ramadi", at: serverTimestamp() }));
+  await assertFails(updateDoc(doc(as("falluja"), "brackets/district_school_الرمادي"), { results: {}, by: "falluja", at: serverTimestamp() }));
+  await assertSucceeds(getDocs(query(collection(as("ramadi"), "brackets"), where("district", "==", "الرمادي"))));
+  await assertFails(getDocs(collection(as("ramadi"), "brackets"))); await assertSucceeds(getDocs(collection(as("sci"), "brackets")));
+  await assertFails(getDoc(doc(anon(), "brackets/district_school_الرمادي")));
+  await assertFails(deleteDoc(doc(as("ramadi"), "brackets/district_school_الرمادي"))); await assertSucceeds(deleteDoc(doc(as("head"), "brackets/district_school_الرمادي")));
+});
+test("الحضور: للمقبولين، وبحسب القضاء", async () => {
+  const a = (uid, over = {}, id) => { const d = { stage: "district", code: CODE, district: "الرمادي", present: [0, 1], by: uid, byName: "اسم " + uid, at: serverTimestamp(), ...over };
+    return setDoc(doc(as(uid), "attendance", id || `${d.stage}_${d.code}`), d); };
+  await submit(anon());
+  await assertFails(a("ramadi"));
+  await env.withSecurityRulesDisabled((c) => updateDoc(doc(c.firestore(), "registrations", CODE), { status: "accepted" }));
+  for (const uid of ["admin", "sci", "ramadi"]) await assertSucceeds(a(uid));
+  await assertFails(a("falluja")); await assertFails(a("falluja", { district: "الفلوجة" })); await assertFails(a("off"));
+  for (const over of [{ present: [] }, { present: [3] }, { byName: "x" }, { stage: "x" }, { by: "admin" }]) await assertFails(a("ramadi", over));
+  await assertFails(a("ramadi", {}, "final_" + CODE));
+  await assertFails(getDocs(collection(anon(), "attendance"))); await assertFails(getDocs(collection(as("falluja"), "attendance")));
+  await assertFails(deleteDoc(doc(as("sci"), "attendance", "district_" + CODE))); await assertSucceeds(deleteDoc(doc(as("ramadi"), "attendance", "district_" + CODE)));
+});
+test("النتائج المعلنة وبيانات التواصل للمدير وحده", async () => {
+  const d = (over = {}) => ({ stage: "final", rows: [{ track: "sumo", category: "school", place: 1, team: "الصقور", district: "هيت" }], at: serverTimestamp(), ...over });
+  await assertSucceeds(getDoc(doc(anon(), "settings/results")));
+  await assertSucceeds(setDoc(doc(as("admin"), "settings/results"), d()));
+  await assertSucceeds(getDoc(doc(anon(), "settings/results")));
+  for (const db of [anon(), as("head"), as("com")]) await assertFails(setDoc(doc(db, "settings/results"), d()));
+  await assertFails(setDoc(doc(as("admin"), "settings/results"), d({ extra: 1 })));
+  await assertSucceeds(setDoc(doc(as("admin"), "settings/results"), d({ rows: [] })));
+  const s = (over) => setDoc(doc(as("admin"), "settings/public"), { open: true, closesAt: null, message: "", ...over });
+  await assertSucceeds(s({})); await assertSucceeds(s({ phone: "07801234567", districtAt: "2027-06-10", finalAt: "" }));
+  for (const over of [{ phone: "123" }, { districtAt: "غدًا" }, { finalAt: 5 }]) await assertFails(s(over));
+});

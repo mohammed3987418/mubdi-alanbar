@@ -16,10 +16,11 @@ const TEXT = {
 };
 
 function stages(status) {
-  const names = ["استلام الطلب", "تدقيق القضاء", "لجنة المحور", "اعتماد القسم"];
+  const names = [["استلام الطلب", "وصلت الاستمارة"], ["تدقيق القضاء", "يراجعها منسق القضاء"], ["لجنة المحور", "تراجع القوائم"], ["اعتماد القسم", "القرار النهائي"]];
   const at = { submitted: 1, incomplete: 1, verified: 2, nominated: 3, accepted: 4 }[status];
-  return h("ol", { class: "stages" }, names.map((n, i) =>
-    h("li", { class: i < at ? "done" : i === at ? "now" : "", "aria-current": i === at ? "step" : null }, n)));
+  return h("ol", { class: "stages" }, names.map(([n, d], i) =>
+    h("li", { class: i < at ? "done" : i === at ? "now" + (status === "incomplete" ? " wait" : "") : "", "aria-current": i === at ? "step" : null }, h("strong", {}, n),
+      h("span", {}, i < at ? "اكتملت" : i === at ? (status === "incomplete" ? "بانتظار استكمالك" : "جارية الآن") : d))));
 }
 
 function correctionForm(code, round) {
@@ -60,11 +61,12 @@ async function show(code) {
   const t = snap.data();
   history.replaceState(null, "", "#" + code);
   view.append(...[
-    card(code, [["المسار", TRACKS[t.track]], ["الحالة", STATUS[t.status]], ["آخر تحديث", fmtDate(t.updatedAt)]]),
+    card(code, [["المسار", TRACKS[t.track]], ["الحالة", STATUS[t.status]], ["آخر تحديث", fmtDate(t.updatedAt)]], t.track),
     t.status !== "rejected" && stages(t.status),
-    h("p", {}, t.status === "incomplete" && t.correctedAt ? `أرسلت الاستكمال في ${fmtDate(t.correctedAt)}، وهو بانتظار مراجعة المنسق.` : TEXT[t.status]),
+    h("p", { class: "verdict " + t.status }, t.status === "incomplete" && t.correctedAt ? `أرسلت الاستكمال في ${fmtDate(t.correctedAt)}، وهو بانتظار مراجعة المنسق.` : TEXT[t.status]),
     t.note && h("div", { class: "notice " + (t.status === "incomplete" ? "warn" : "info") }, t.note),
     t.status === "incomplete" && !t.correctedAt && correctionForm(code, t.round),
+    t.status === "accepted" && h("p", { class: "hint" }, "احضر معك هذه البطاقة مطبوعة أو على الهاتف، فرمزها يُمسح لتسجيل حضور الفريق."),
     h("div", { class: "actions" }, h("button", { class: "btn alt", onclick: () => print() }, "اطبع البطاقة")),
   ].filter(Boolean));
 }

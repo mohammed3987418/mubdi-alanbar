@@ -36,7 +36,7 @@ function memberBox() {
       field("gradYear", "سنة التخرج", h("select", {})),
       field("role", "دوره في العمل", h("input", { maxLength: 300 }), "مثل: البرمجة، أو التركيب، أو التصميم."),
       field("id", "البطاقة الوطنية", h("input", { type: "file", accept: "image/*,application/pdf" }), "صورة واضحة، أو PDF لا يتجاوز ٧٠٠ كيلوبايت."),
-      field("consent", "موافقة ولي الأمر", h("input", { type: "file", accept: "image/*,application/pdf" }), "مطلوبة لأن المشارك دون ١٨ سنة.")));
+      field("consent", "موافقة ولي الأمر", h("input", { type: "file", accept: "image/*,application/pdf" }), ["مطلوبة لأن المشارك دون ١٨ سنة. ", h("a", { href: "consent.html", target: "_blank" }, "اطبع النموذج")])));
   options($("select", box), Object.fromEntries(gradYears().map((y) => [y + " ", arDigits(y)])), "اختر السنة");
   return box;
 }
@@ -137,7 +137,9 @@ async function send(data) {
   }
   // إذا انقطع الاتصال بعد وصول الطلب، لا نسجله مرتين
   if (pendingCode && (await getDoc(doc(db, "tracking", pendingCode))).exists()) return pendingCode;
-  const code = pendingCode = newCode(), now = serverTimestamp(), batch = writeBatch(db);
+  const code = pendingCode = newCode();
+  saveDraft();
+  const now = serverTimestamp(), batch = writeBatch(db);
   batch.set(doc(db, "registrations", code), { ...data, declared: true, status: "submitted", note: "", round: 0,
     correctedAt: null, correctionText: "", createdAt: now, updatedAt: now, updatedBy: "" });
   batch.set(doc(db, "tracking", code), { status: "submitted", note: "", track: data.track, round: 0, correctedAt: null, updatedAt: now });
@@ -148,12 +150,14 @@ async function send(data) {
 
 function finish(code, data) {
   dirty = false;
+  clearDraft();
+  $("#draft").hidden = true;
   form.hidden = true;
   $("#top").hidden = true;
   const done = $("#done");
   done.append(h("h2", {}, "وصل طلبك"),
     h("p", {}, "احفظ رقم الطلب أو اطبع البطاقة، فهو الطريقة الوحيدة لمتابعة الطلب واستكمال النواقص. لا تشاركه مع غير أعضاء الفريق."),
-    card(code, [["المسار", TRACKS[data.track]], ["الفريق", data.teamName], ["الممثل", data.members[0].name], ["القضاء", data.district]]),
+    card(code, [["المسار", TRACKS[data.track]], ["الفريق", data.teamName], ["الممثل", data.members[0].name], ["القضاء", data.district]], data.track),
     h("p", {}, "الرقم يؤكد استلام الاستمارة فقط، ويتأكد القبول عند صدور القوائم المعتمدة."),
     h("div", { class: "actions" }, h("button", { class: "btn", onclick: () => print() }, "اطبع البطاقة"),
       h("a", { class: "btn alt", href: "track.html#" + code }, "تابع الطلب")));
@@ -162,12 +166,40 @@ function finish(code, data) {
   scrollTo(0, 0);
 }
 
+// ---------- حفظ الاستمارة في هذا الجهاز: النصوص فقط، دون المرفقات والإقرار ----------
+const DRAFT = "mubdi-draft", KEEP = 7 * 864e5;
+let draftTimer;
+const fields = () => $$("input,select,textarea", form).filter((c) => c.id && c.type !== "file" && c.id !== "declared");
+function saveDraft() {
+  clearTimeout(draftTimer);
+  const values = Object.fromEntries(fields().map((c) => [c.id, c.type === "checkbox" ? c.checked : c.value]));
+  try { localStorage.setItem(DRAFT, JSON.stringify({ at: Date.now(), members: boxes().length, code: pendingCode, values })); } catch { /* التخزين ممنوع في هذا المتصفح */ }
+}
+function clearDraft() { clearTimeout(draftTimer); try { localStorage.removeItem(DRAFT); } catch { /* التخزين ممنوع */ } }
+function restoreDraft() {
+  let d;
+  try { d = JSON.parse(localStorage.getItem(DRAFT)); } catch { return; }
+  if (!d?.values || !(Date.now() - d.at < KEEP)) return clearDraft();
+  while (boxes().length < Math.min(d.members, 3)) $("#members").append(memberBox());
+  refresh();
+  for (const c of fields()) if (Object.hasOwn(d.values, c.id)) { if (c.type === "checkbox") c.checked = d.values[c.id]; else c.value = d.values[c.id]; }
+  pendingCode = d.code || null;
+  dirty = true;
+  $("#draft").className = "notice warn";
+  $("#draft").replaceChildren(h("p", {}, "استرجعنا ما كتبته سابقًا من هذا الجهاز. أعد إرفاق الوثائق وتأشير الإقرار قبل الإرسال."),
+    h("button", { type: "button", class: "btn alt small", onclick: () => { if (confirm("مسح كل ما كُتب والبدء من جديد؟")) { clearDraft(); dirty = false; location.reload(); } } }, "امسح وابدأ من جديد"));
+  $("#draft").hidden = false;
+}
+
 form.addEventListener("input", (e) => {
   dirty = true;
+  clearTimeout(draftTimer);
+  draftTimer = setTimeout(saveDraft, 500);
   clearError(e.target);
   if (e.target.id === "declared") $("#err-declared").hidden = true;
 });
-form.addEventListener("change", () => { refresh(); progress(); });
+form.addEventListener("change", () => { refresh(); progress(); if (dirty) saveDraft(); });
+addEventListener("pagehide", () => { if (dirty) saveDraft(); });
 $("#addMember").addEventListener("click", () => { $("#members").append(memberBox()); refresh(); progress(); ctl(boxes().at(-1), "name").focus(); });
 addEventListener("beforeunload", (e) => { if (dirty) e.preventDefault(); });
 
@@ -211,10 +243,11 @@ form.addEventListener("submit", async (e) => {
 if (!configured) notice($("#top"), NOT_CONFIGURED);
 else {
   $("#members").append(memberBox());
+  restoreDraft();
   const wanted = new URLSearchParams(location.search).get("track");
   if (Object.hasOwn(TRACKS, wanted)) $("#track").value = wanted;
   refresh();
   progress();
-  registrationState().then((s) => { notice($("#top"), s.text, s.open ? "info" : "warn"); form.hidden = !s.open; })
+  registrationState().then((s) => { notice($("#top"), s.text, s.open ? "info" : "warn"); form.hidden = !s.open; if (!s.open) $("#draft").hidden = true; })
     .catch((err) => notice($("#top"), explain(err)));
 }

@@ -25,3 +25,37 @@ test("النهائي يبدأ من الصفر وللمتأهلين فقط", () =
   const g = standings(regs, scores, "final", ["A", "B"]);
   assert.deepEqual(g.map((x) => x.rows.map((y) => [y.reg.code, y.mark, y.leads])), [[["B", 60, true], ["A", 50, false]]]);
 });
+
+const { draw, rounds, podium, after } = await import("../js/bracket.js");
+const { winners } = await import("../js/winners.js");
+test("القرعة: كل فريق مرة واحدة، ولا نزال فارغ، والعبور بعدد المقاعد الناقصة", () => {
+  for (let n = 1; n <= 40; n++) {
+    const codes = Array.from({ length: n }, (_, i) => "T" + i), order = draw(codes), first = rounds(order)[0];
+    assert.deepEqual(order.filter(Boolean).sort(), [...codes].sort());
+    assert.ok(first.every((m) => m.a)); assert.equal(Math.log2(order.length) % 1, 0);
+    assert.equal(first.filter((m) => m.bye).length, order.length - n);
+  }
+  const six = rounds(draw(["a", "b", "c", "d", "e", "f"])); // مثال ورقة العمل: نزالان وعابران في جهتين مختلفتين
+  assert.equal(six[0].filter((m) => !m.bye).length, 2);
+  assert.equal(six[0].slice(0, 2).filter((m) => m.bye).length, 1);
+});
+test("القرعة عادلة", () => {
+  const n = { a: 0, b: 0, c: 0 };
+  for (let i = 0; i < 9000; i++) n[draw(["a", "b", "c"]).find((x, j, l) => l[j + 1] === "" && j % 2 === 0)]++;
+  for (const v of Object.values(n)) assert.ok(v > 2750 && v < 3250, JSON.stringify(n));
+});
+test("تقدّم الفائزين والبطل", () => {
+  const order = ["a", "b", "c", "d"], res = { r0m0: { w: 1, s: "2-0" }, r0m1: { w: 0, s: "2-1" }, r1m0: { w: 1, s: "2-1" } };
+  assert.deepEqual(rounds(order, res)[1][0].a + rounds(order, res)[1][0].b, "bc");
+  assert.deepEqual(podium(order, res), { champion: "c", second: "b" });
+  assert.equal(podium(order, { r0m0: res.r0m0 }).champion, null);
+  assert.deepEqual(podium(["a", ""], {}), { champion: "a", second: null });
+  assert.deepEqual(after("r0m3", 3), ["r1m1", "r2m0"]); assert.deepEqual(after("r2m0", 3), []);
+});
+test("الفائزون للنشر: بلا لقب للمنفرد، وثلاثة مراكز للتحكيم", () => {
+  const regs = [reg("A"), reg("B"), reg("C"), reg("D"), reg("S", { track: "sumo" }), reg("T", { track: "sumo" }), reg("U", { track: "sumo", category: "university" })];
+  const scores = [["A", 90], ["B", 80], ["C", 70], ["D", 60]].flatMap(([c, t]) => cards(c, [t, t], "final"));
+  const br = [{ stage: "final", order: ["S", "T"], results: { r0m0: { w: 1, s: "2-0" } } }, { stage: "final", order: ["U", ""], results: {} }, { stage: "district", order: ["S", ""], results: {} }];
+  assert.deepEqual(winners("final", regs, scores, ["A", "B", "C", "D"], br).map((x) => x.reg.code + x.place), ["T1", "S2", "A1", "B2", "C3"]);
+  assert.deepEqual(winners("district", regs, [], [], br).map((x) => x.reg.code), ["S"]);
+});

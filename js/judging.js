@@ -4,7 +4,7 @@ import { db } from "./firebase.js";
 import { TRACKS, CATEGORIES, CRITERIA, PASS_MARK, STAGES } from "./config.js";
 import { h, $, options, notice, explain, arDigits, latinDigits, csvCell, downloadCsv } from "./ui.js";
 import { standings, qualifiers, sum } from "./scoring.js";
-import { codeEl } from "./card.js";
+import { codeEl, trackTag } from "./card.js";
 
 export const canJudge = (me) => me.roles.some((x) => ["scientific", "technical"].includes(x));
 export const seesResults = (me) => me.roles.some((x) => ["admin", "head", "committee", "department"].includes(x));
@@ -70,7 +70,7 @@ export async function renderJudging({ me, regs, content, msg, dlg, body, busy })
         h("td", {}, h("strong", {}, team(r)), r.projectTitle && h("div", {}, r.projectTitle), h("div", { class: "opt" }, codeEl(r.code))),
         h("td", {}, mine.has(r.code) && h("strong", { class: "mark" }, num(mine.get(r.code).total)),
           h("button", { class: "btn small " + (mine.has(r.code) ? "alt" : ""), onclick: () => card(r, mine.get(r.code)) }, mine.has(r.code) ? "تعديل" : "قيّم")),
-        h("td", {}, TRACKS[r.track], h("div", {}, CATEGORIES[r.category])), h("td", {}, r.district))));
+        h("td", {}, trackTag(r.track), h("div", {}, CATEGORIES[r.category])), h("td", {}, r.district))));
       if (!shown.length) tbody.append(h("tr", {}, h("td", { colSpan: 4 }, "لا توجد فرق مقبولة بهذه المواصفات.")));
     }
   }
@@ -128,7 +128,7 @@ export async function renderJudging({ me, regs, content, msg, dlg, body, busy })
       title.textContent = `مبدع الأنبار، محور البرمجة والروبوت، نتائج ${STAGES[view]}`;
       const list = groups();
       box.replaceChildren(...list.map((g) => h("section", { class: "group" },
-        h("h3", {}, [TRACKS[g.track], CATEGORIES[g.category], g.district].filter(Boolean).join("، ")),
+        h("h3", {}, trackTag(g.track), " ", [CATEGORIES[g.category], g.district].filter(Boolean).join("، ")),
         g.pending > 0 && g.pending < g.rows.length && h("p", { class: "hint" }, `الترتيب غير نهائي: بقي ${arDigits(g.pending)} بلا نتيجة.`),
         g.tie && h("p", { class: "flag" }, view === "final" ? "تعادل في الصدارة، وتحسمه اللجنة." : "تعادل في الصدارة، فيتأهل المتعادلون معًا ما لم تحسمه اللجنة."),
         h("div", { class: "scroll" }, h("table", {}, h("thead", {}, h("tr", {}, ["الترتيب", "الفريق أو المشارك", "القضاء", "بطاقات الحكام", "النتيجة", ""].map((t) => h("th", { scope: "col" }, t)))),

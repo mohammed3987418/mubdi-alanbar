@@ -6,8 +6,11 @@ import { db, configured, openAuth, withTempAuth } from "./firebase.js";
 import { DISTRICTS, TRACKS, PROJECT_TRACKS, CATEGORIES, ENTITY_TYPES, PROJECT_TYPES, SUMMARY, EXPERIENCE, STATUS, ROLES } from "./config.js";
 import { h, $, options, notice, explain, NOT_CONFIGURED, fmtDate, arDigits, csvCell, downloadCsv } from "./ui.js";
 import { validate, normalizePhone, isMinor, nameKey, ageOn } from "./schema.js";
-import { codeEl } from "./card.js";
+import { codeEl, trackTag } from "./card.js";
 import { renderJudging, canJudge, seesResults } from "./judging.js";
+import { renderSumo } from "./sumo.js";
+import { renderAttendance, stopCamera } from "./attendance.js";
+import { renderResults, seesCertificates } from "./results.js";
 
 const msg = $("#msg"), dlg = $("#dlg"), body = $("#dlgBody"), content = $("#content");
 let auth, me, regs = [], dupes = new Map(), blobs = [], tab = "regs";
@@ -81,11 +84,15 @@ const visible = () => {
 
 // ---------- العرض ----------
 function render() {
-  const tabs = { regs: "الطلبات", stats: "الإحصائيات", ...((canJudge(me) || seesResults(me)) && { judging: "التحكيم" }), ...(me.role === "admin" && { staff: "الكادر", settings: "إعدادات التسجيل" }) };
+  const tabs = { regs: "الطلبات", stats: "الإحصائيات", ...((canJudge(me) || seesResults(me)) && { judging: "التحكيم" }), sumo: "السومو", attend: "الحضور", ...(seesCertificates(me) && { results: "النتائج والشهادات" }), ...(me.role === "admin" && { staff: "الكادر", settings: "إعدادات التسجيل" }) };
   $("#tabs").replaceChildren(...Object.entries(tabs).map(([k, t]) =>
     h("button", { role: "tab", "aria-selected": String(k === tab), onclick: () => { tab = k; notice(msg, ""); render(); } }, t)));
+  stopCamera();
   content.replaceChildren();
-  ({ regs: renderRegs, stats: renderStats, judging: () => renderJudging({ me, regs, content, msg, dlg, body, busy }), staff: renderStaff, settings: renderSettings })[tab]();
+  content.className = ["staff", "results", "settings"].includes(tab) ? "" : "panel";
+  const ctx = { me, regs, content, msg, dlg, body, busy, seesAll: seesAll() };
+  $("#tabs [aria-selected=true]")?.scrollIntoView({ block: "nearest", inline: "center" });
+  ({ regs: renderRegs, stats: renderStats, judging: () => renderJudging(ctx), sumo: () => renderSumo(ctx), attend: () => renderAttendance(ctx), results: () => renderResults(ctx), staff: renderStaff, settings: renderSettings })[tab]();
 }
 
 function renderRegs() {
@@ -117,7 +124,7 @@ function renderRegs() {
       h("td", {}, r.teamName && h("strong", {}, r.teamName), r.members.map((m) => h("div", {}, m.name)),
         duplicatesOf(r).length > 0 && h("span", { class: "flag" }, "اسم مكرر في طلب آخر")),
       h("td", {}, r.district, h("div", {}, r.entityName)),
-      h("td", {}, CATEGORIES[r.category]), h("td", {}, TRACKS[r.track]),
+      h("td", {}, CATEGORIES[r.category]), h("td", {}, trackTag(r.track)),
       h("td", {}, h("span", { class: "pill " + r.status }, STATUS[r.status]), corrected(r) && h("span", { class: "flag" }, "وصل الاستكمال")))));
     if (!list.length) tbody.append(h("tr", {}, h("td", { colSpan: 6 }, regs.length ? "لا توجد طلبات بهذه المواصفات." : "لم يصل أي طلب بعد.")));
   }
@@ -185,7 +192,7 @@ function open(r) {
     kv([["الحالة", STATUS[r.status]], ["ملاحظة للمتقدم", r.note], ["تاريخ التقديم", fmtDate(r.createdAt)]]),
     h("h3", {}, "المشاركة"),
     kv([["القضاء", r.district + (r.subdistrict ? `، ${r.subdistrict}` : "")], ["جهة التسجيل", `${r.entityName} (${ENTITY_TYPES[r.entityType]})`],
-      ["الفئة", CATEGORIES[r.category]], ["المسار", TRACKS[r.track]], ["نوع المشاركة", r.members.length > 1 ? "جماعية" : "فردية"], ["اسم الفريق", r.teamName]]),
+      ["الفئة", CATEGORIES[r.category]], ["المسار", trackTag(r.track)], ["نوع المشاركة", r.members.length > 1 ? "جماعية" : "فردية"], ["اسم الفريق", r.teamName]]),
     PROJECT_TRACKS.includes(r.track) && h("h3", {}, "المشروع"),
     PROJECT_TRACKS.includes(r.track) && kv([["العنوان", r.projectTitle], ["النوع", PROJECT_TYPES[r.projectType]],
       ...Object.entries(SUMMARY).map(([k, [t]]) => [t, r.summary[k]]),
@@ -283,6 +290,7 @@ async function remove(r) {
   const batch = writeBatch(db);
   for (const sub of ["files", "log"]) (await getDocs(collection(db, "registrations", r.code, sub))).forEach((d) => batch.delete(d.ref));
   (await getDocs(query(collection(db, "scores"), where("code", "==", r.code)))).forEach((d) => batch.delete(d.ref));
+  for (const s of ["district", "final"]) batch.delete(doc(db, "attendance", `${s}_${r.code}`));
   batch.delete(doc(db, "tracking", r.code));
   batch.delete(doc(db, "registrations", r.code));
   await batch.commit();
@@ -362,11 +370,12 @@ async function renderStaff() {
   options(role, Object.fromEntries(Object.entries(ROLES).reverse()));
   options(district, DISTRICTS);
   const field = (label, c) => h("div", { class: "field" }, h("label", { htmlFor: c.id }, label), c);
-  const place = field("القضاء", district), add = h("button", { class: "btn" }, "أضف الحساب"), tbody = h("tbody");
-  content.append(h("h2", {}, "إضافة حساب"),
+  const place = field("القضاء", district), add = h("button", { class: "btn" }, "أضف الحساب");
+  const cards = h("div", { class: "people" });
+  content.append(h("section", { class: "panel" }, h("h2", {}, "إضافة حساب"),
     h("form", { class: "grid", onsubmit: (e) => { e.preventDefault(); busy(add, create); } }, field("الاسم", name), field("البريد الإلكتروني", email), field("الدور", role), place,
-      h("div", { class: "full" }, add, h("p", { class: "hint" }, "تصل صاحب الحساب رسالة ليعيّن كلمة المرور بنفسه."))),
-    h("h2", {}, "الحسابات"), h("div", { class: "scroll" }, h("table", {}, h("thead", {}, h("tr", {}, ["الاسم", "البريد", "الدور", "الحالة", ""].map((t) => h("th", {}, t)))), tbody)));
+      h("div", { class: "full" }, add, h("p", { class: "hint" }, "تصل صاحب الحساب رسالة ليعيّن كلمة المرور بنفسه.")))),
+    h("section", { class: "panel" }, h("h2", {}, "الحسابات"), cards));
 
   async function create() {
     const data = { name: name.value.trim(), email: email.value.trim().toLowerCase(), role: role.value, district: role.value === "coordinator" ? district.value : "", active: true };
@@ -415,10 +424,10 @@ async function renderStaff() {
   }
   async function list() {
     const snap = await getDocs(collection(db, "staff"));
-    tbody.replaceChildren(...snap.docs.map((d) => {
+    cards.replaceChildren(...snap.docs.sort((a, b) => Object.keys(ROLES).indexOf(a.data().role) - Object.keys(ROLES).indexOf(b.data().role)).map((d) => {
       const s = d.data();
-      return h("tr", {}, h("td", {}, s.name), h("td", {}, h("bdi", {}, s.email)), h("td", {}, roleEditor(d.ref, s, d.id === me.uid)), h("td", {}, s.active ? "فعّال" : "موقوف"),
-        h("td", {}, d.id !== me.uid && h("button", { class: "btn alt small", onclick: (e) => busy(e.target, async () => { await setDoc(d.ref, { ...s, active: !s.active }); await list(); }) }, s.active ? "إيقاف" : "تفعيل")));
+      return h("article", { class: "person" + (s.active ? "" : " off") }, h("div", {}, h("h3", {}, s.name), h("bdi", {}, s.email), !s.active && h("span", { class: "pill rejected" }, "موقوف")), roleEditor(d.ref, s, d.id === me.uid),
+        h("div", {}, d.id !== me.uid ? h("button", { class: "btn alt small", onclick: (e) => busy(e.target, async () => { await setDoc(d.ref, { ...s, active: !s.active }); await list(); }) }, s.active ? "إيقاف" : "تفعيل") : h("span", { class: "opt" }, "حسابك")));
     }));
   }
   try { await list(); } catch (err) { notice(msg, explain(err)); }
@@ -432,15 +441,21 @@ async function renderSettings() {
   const BAGHDAD = 3 * 3600e3; // توقيت بغداد ثابت +٣
   const isOpen = h("input", { type: "checkbox", checked: s.open });
   const closes = h("input", { id: "closes", type: "datetime-local", value: s.closesAt ? new Date(s.closesAt.toMillis() + BAGHDAD).toISOString().slice(0, 16) : "" });
-  const message = h("textarea", { id: "message", maxLength: 500, value: s.message }), save = h("button", { class: "btn" }, "حفظ الإعدادات");
-  content.append(h("form", { class: "grid", onsubmit: (e) => { e.preventDefault(); busy(save, async () => {
+  const message = h("textarea", { id: "message", maxLength: 500, value: s.message });
+  const phone = h("input", { id: "cphone", type: "tel", inputMode: "tel", value: s.phone || "", placeholder: "07XXXXXXXXX" }), districtAt = h("input", { id: "districtAt", type: "date", value: s.districtAt || "" }), finalAt = h("input", { id: "finalAt", type: "date", value: s.finalAt || "" }), save = h("button", { class: "btn" }, "حفظ الإعدادات");
+  content.append(h("form", { class: "panel grid", onsubmit: (e) => { e.preventDefault(); const tel = normalizePhone(phone.value);
+    if (tel && !/^07\d{9}$/.test(tel)) return notice(msg, "رقم التواصل يجب أن يكون ١١ رقمًا ويبدأ بـ ٠٧.");
+    busy(save, async () => {
     const closesAt = closes.value ? Timestamp.fromMillis(Date.parse(closes.value + "Z") - BAGHDAD) : null;
-    await setDoc(doc(db, "settings", "public"), { open: isOpen.checked, closesAt, message: message.value.trim() });
+    await setDoc(doc(db, "settings", "public"), { open: isOpen.checked, closesAt, message: message.value.trim(), phone: tel, districtAt: districtAt.value, finalAt: finalAt.value });
     const ended = closesAt && closesAt.toMillis() <= Date.now();
     notice(msg, !isOpen.checked ? "حُفظت الإعدادات. التسجيل مغلق." : ended ? "حُفظت الإعدادات، لكن موعد الإغلاق مضى فالتسجيل مغلق." : "حُفظت الإعدادات. التسجيل مفتوح.", ended ? "warn" : "info");
   }); } },
     h("label", { class: "check full" }, isOpen, "التسجيل مفتوح"),
     h("div", { class: "field" }, h("label", { htmlFor: "closes" }, "يُغلق تلقائيًا في"), closes, h("p", { class: "hint" }, "بتوقيت بغداد. اتركه فارغًا لإغلاق يدوي.")),
+    h("div", { class: "field" }, h("label", { htmlFor: "cphone" }, "رقم التواصل ", h("span", { class: "opt" }, "(يظهر لكل الزوار)")), phone),
+    h("div", { class: "field" }, h("label", { htmlFor: "districtAt" }, "موعد تصفيات الأقضية ", h("span", { class: "opt" }, "(اختياري)")), districtAt),
+    h("div", { class: "field" }, h("label", { htmlFor: "finalAt" }, "موعد نهائي المحافظة ", h("span", { class: "opt" }, "(اختياري)")), finalAt),
     h("div", { class: "field full" }, h("label", { htmlFor: "message" }, "إعلان يظهر في الموقع"), message),
     h("div", { class: "full" }, save)));
 }
