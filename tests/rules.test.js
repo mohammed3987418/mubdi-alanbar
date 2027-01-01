@@ -200,3 +200,49 @@ test("الكادر والإعدادات للمدير وحده", async () => {
   await assertSucceeds(setDoc(doc(as("admin"), "settings/public"), v));
   await assertSucceeds(getDoc(doc(anon(), "settings/public")));
 });
+
+test("التحكيم: بطاقة صحيحة من حكم وفي المرحلة المفتوحة فقط", async () => {
+  await submit(anon(), { track: "robots", projectTitle: "ذراع", summary: full });
+  const C2 = "RB-ABCDE-23457";
+  await submit(anon(), { track: "challenge" }, { code: C2 });
+  const marks = { impact: 15, originality: 20.5, performance: 30, testing: 10, discussion: 15 }, S = "scores";
+  const put = (uid, over = {}, id) => { const d = { stage: "district", code: CODE, track: "robots", by: uid, byName: "اسم " + uid, marks, total: 90.5, note: "", at: serverTimestamp(), ...over };
+    return setDoc(doc(as(uid), S, id || `${d.stage}_${d.code}_${uid}`), d); };
+  const stage = (uid, v) => setDoc(doc(as(uid), "settings/judging"), v);
+  const status = (code, s) => env.withSecurityRulesDisabled((c) => updateDoc(doc(c.firestore(), "registrations", code), { status: s }));
+  await assertFails(put("sci"));
+  for (const uid of ["sci", "com", "dep", "ramadi"]) await assertFails(stage(uid, { stage: "district", finalists: [] }));
+  await assertFails(stage("head", { stage: "other", finalists: [] }));
+  await assertSucceeds(stage("head", { stage: "district", finalists: [] }));
+  await assertFails(put("sci")); // الطلب غير مقبول بعد
+  await status(CODE, "accepted"); await status(C2, "accepted");
+  await assertSucceeds(put("sci"));
+  await assertSucceeds(put("sci", { marks: { ...marks, impact: 0 }, total: 75.5 }));
+  await assertSucceeds(put("tech"));
+  for (const uid of ["admin", "head", "com", "dep", "ramadi"]) await assertFails(put(uid));
+  const bad = [{ total: 91 }, { marks: { ...marks, impact: 16 }, total: 91.5 }, { marks: { ...marks, impact: -1 }, total: 74.5 }, { marks: { ...marks, impact: 14.3 }, total: 89.8 },
+    { marks: { ...marks, extra: 1 } }, { track: "systems" }, { by: "tech" }, { byName: "غيري" }, { stage: "final" }, { at: Timestamp.fromMillis(0) }, { code: "RB-ZZZZZ-ZZZZZ" }];
+  for (const over of bad) await assertFails(put("sci", over));
+  await assertFails(put("sci", {}, `district_${CODE}_tech`));
+  const ch = { results: 40, logic: 20, understanding: 15, usability: 10, discussion: 10, improvement: 5 };
+  await assertSucceeds(put("sci", { code: C2, track: "challenge", marks: ch, total: 100 }));
+  await assertFails(put("sci", { code: C2, track: "challenge", marks: { ...ch, results: 35 }, total: 95 }));
+  // استقلال الحكام
+  await assertSucceeds(getDocs(query(collection(as("sci"), S), where("by", "==", "sci"))));
+  await assertFails(getDocs(collection(as("sci"), S)));
+  await assertFails(getDoc(doc(as("sci"), S, `district_${CODE}_tech`)));
+  for (const db of [anon(), as("ramadi"), as("off")]) await assertFails(getDocs(collection(db, S)));
+  for (const uid of ["admin", "head", "com", "dep"]) await assertSucceeds(getDocs(collection(as(uid), S)));
+  await assertFails(getDoc(doc(anon(), "settings/judging")));
+  // النهائي للمتأهلين فقط، والإغلاق يجمّد الدرجات
+  await assertSucceeds(stage("admin", { stage: "final", finalists: [CODE] }));
+  await assertFails(put("sci"));
+  await assertSucceeds(put("sci", { stage: "final" }));
+  await assertFails(put("sci", { stage: "final", code: C2, track: "challenge", marks: ch, total: 100 }));
+  await assertSucceeds(stage("admin", { stage: "closed", finalists: [CODE] }));
+  await assertFails(put("sci", { stage: "final" }));
+  await assertFails(put("sci", { stage: "closed" }));
+  await assertFails(deleteDoc(doc(as("sci"), S, `district_${CODE}_sci`)));
+  await assertFails(deleteDoc(doc(as("head"), S, `district_${CODE}_sci`)));
+  await assertSucceeds(deleteDoc(doc(as("admin"), S, `district_${CODE}_sci`)));
+});

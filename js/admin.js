@@ -4,14 +4,15 @@ import { signInWithEmailAndPassword, onAuthStateChanged, signOut, sendPasswordRe
   from "../vendor/firebase-auth.js";
 import { db, configured, openAuth, withTempAuth } from "./firebase.js";
 import { DISTRICTS, TRACKS, PROJECT_TRACKS, CATEGORIES, ENTITY_TYPES, PROJECT_TYPES, SUMMARY, EXPERIENCE, STATUS, ROLES } from "./config.js";
-import { h, $, options, notice, explain, NOT_CONFIGURED, fmtDate, arDigits } from "./ui.js";
+import { h, $, options, notice, explain, NOT_CONFIGURED, fmtDate, arDigits, csvCell, downloadCsv } from "./ui.js";
 import { validate, normalizePhone, isMinor, nameKey, ageOn } from "./schema.js";
 import { codeEl } from "./card.js";
+import { renderJudging, canJudge, seesResults } from "./judging.js";
 
 const msg = $("#msg"), dlg = $("#dlg"), body = $("#dlgBody"), content = $("#content");
 let auth, me, regs = [], dupes = new Map(), blobs = [], tab = "regs";
 // اللجنتان العلمية والفنية: اطلاع وتوصية، دون وثائق شخصية أو تغيير حالة
-const reviewer = () => ["scientific", "technical"].includes(me.role);
+const reviewer = () => canJudge(me.role);
 const filters = { q: "", district: "", category: "", track: "", status: "" };
 
 // ---------- الدخول ----------
@@ -76,11 +77,11 @@ const visible = () => {
 
 // ---------- العرض ----------
 function render() {
-  const tabs = { regs: "الطلبات", stats: "الإحصائيات", ...(me.role === "admin" && { staff: "الكادر", settings: "إعدادات التسجيل" }) };
+  const tabs = { regs: "الطلبات", stats: "الإحصائيات", ...((canJudge(me.role) || seesResults(me.role)) && { judging: "التحكيم" }), ...(me.role === "admin" && { staff: "الكادر", settings: "إعدادات التسجيل" }) };
   $("#tabs").replaceChildren(...Object.entries(tabs).map(([k, t]) =>
     h("button", { role: "tab", "aria-selected": String(k === tab), onclick: () => { tab = k; notice(msg, ""); render(); } }, t)));
   content.replaceChildren();
-  ({ regs: renderRegs, stats: renderStats, staff: renderStaff, settings: renderSettings })[tab]();
+  ({ regs: renderRegs, stats: renderStats, judging: () => renderJudging({ me, regs, content, msg, dlg, body, busy }), staff: renderStaff, settings: renderSettings })[tab]();
 }
 
 function renderRegs() {
@@ -277,6 +278,7 @@ async function remove(r) {
   if (!confirm(`حذف الطلب ${r.code} وكل مرفقاته نهائيًا؟ لا يمكن التراجع.`)) return;
   const batch = writeBatch(db);
   for (const sub of ["files", "log"]) (await getDocs(collection(db, "registrations", r.code, sub))).forEach((d) => batch.delete(d.ref));
+  (await getDocs(query(collection(db, "scores"), where("code", "==", r.code)))).forEach((d) => batch.delete(d.ref));
   batch.delete(doc(db, "tracking", r.code));
   batch.delete(doc(db, "registrations", r.code));
   await batch.commit();
@@ -339,18 +341,14 @@ function edit(r) {
 
 // ---------- التصدير ----------
 function exportCsv() {
-  // تُسبق القيم التي تشبه المعادلات بفاصلة عليا حتى لا ينفذها Excel
-  const cell = (v) => `"${String(v ?? "").replace(/^[\s]*[=+\-@]/, "'$&").replace(/"/g, '""')}"`;
   const phone = (v) => (v ? `"=""${v}"""` : ""); // يحفظ الصفر الأول
   const head = ["رقم الطلب", "الحالة", "القضاء", "الناحية", "نوع الجهة", "اسم الجهة", "الفئة", "المسار", "الفريق", "عنوان المشروع", "نوع المشروع",
     "الاسم", "الصفة", "تاريخ الميلاد", "المدرسة أو الكلية", "المرحلة أو الاختصاص", "سنة التخرج", "الدور", "الهاتف", "هاتف ولي الأمر", "المشرف", "الخبرة", "التدريب", "الأجهزة", "تاريخ التقديم"];
   const lines = visible().flatMap((r) => r.members.map((m, i) => [r.code, STATUS[r.status], r.district, r.subdistrict, ENTITY_TYPES[r.entityType], r.entityName,
     CATEGORIES[r.category], TRACKS[r.track], r.teamName, r.projectTitle, PROJECT_TYPES[r.projectType], m.name, i ? "عضو" : "ممثل", m.birthDate, m.institution, m.stage,
-    m.gradYear || "", m.role].map(cell).concat(phone(r.phone), phone(r.guardianPhone),
-    [r.supervisor, EXPERIENCE[r.experience], r.training ? "نعم" : "لا", r.equipment, r.createdAt.toDate().toISOString().slice(0, 10)].map(cell)).join(",")));
-  const url = URL.createObjectURL(new Blob(["\ufeff" + [head.map(cell).join(","), ...lines].join("\r\n")], { type: "text/csv;charset=utf-8" }));
-  h("a", { href: url, download: "registrations.csv" }).click();
-  setTimeout(() => URL.revokeObjectURL(url), 10000);
+    m.gradYear || "", m.role].map(csvCell).concat(phone(r.phone), phone(r.guardianPhone),
+    [r.supervisor, EXPERIENCE[r.experience], r.training ? "نعم" : "لا", r.equipment, r.createdAt.toDate().toISOString().slice(0, 10)].map(csvCell)).join(",")));
+  downloadCsv("registrations.csv", [head.map(csvCell).join(","), ...lines]);
 }
 
 // ---------- الكادر ----------

@@ -29,6 +29,14 @@ export function options(select, map, placeholder) {
     ...entries.map(([v, t]) => h("option", { value: v }, t)));
 }
 
+// تُسبق القيم التي تشبه المعادلات بفاصلة عليا حتى لا ينفذها Excel
+export const csvCell = (v) => `"${String(v ?? "").replace(/^[\s]*[=+\-@]/, "'$&").replace(/"/g, '""')}"`;
+export function downloadCsv(name, lines) {
+  const url = URL.createObjectURL(new Blob(["\ufeff" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" }));
+  h("a", { href: url, download: name }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+
 export function notice(el, text, kind = "error") {
   el.className = "notice " + kind;
   el.textContent = text;

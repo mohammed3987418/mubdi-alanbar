@@ -108,6 +108,46 @@ service cloud.firestore {
         && text(request.resource.data.message, 0, 500);
     }
 
+    // ---------- التحكيم ----------
+    function isJudge() { return isStaff() && me().role in ['scientific', 'technical']; }
+    function judging() { return get(/databases/$(database)/documents/settings/judging).data; }
+    function mark(v, max) { return v is number && v >= 0 && v <= max && v * 2 == int(v * 2); }
+    function validMarks(track, m, total) {
+      return track in ['systems', 'robots']
+        ? (m.keys().hasOnly(['impact', 'originality', 'performance', 'testing', 'discussion'])
+           && mark(m.impact, 15) && mark(m.originality, 25) && mark(m.performance, 30)
+           && mark(m.testing, 15) && mark(m.discussion, 15)
+           && total == m.impact + m.originality + m.performance + m.testing + m.discussion)
+        : (track == 'challenge'
+           && m.keys().hasOnly(['results', 'logic', 'understanding', 'usability', 'discussion', 'improvement'])
+           && m.results in [0, 10, 20, 30, 40] && mark(m.logic, 20) && mark(m.understanding, 15)
+           && mark(m.usability, 10) && mark(m.discussion, 10) && mark(m.improvement, 5)
+           && total == m.results + m.logic + m.understanding + m.usability + m.discussion + m.improvement);
+    }
+    match /settings/judging {
+      allow read: if isStaff();
+      allow write: if isStaff() && me().role in ['admin', 'head']
+        && request.resource.data.keys().hasOnly(['stage', 'finalists'])
+        && request.resource.data.stage in ['closed', 'district', 'final']
+        && request.resource.data.finalists is list && request.resource.data.finalists.size() <= 500;
+    }
+    match /scores/{id} {
+      // كل حكم يرى بطاقاته فقط حتى يبقى تقييمه مستقلًا
+      allow read: if isStaff() && (me().role in ['admin', 'head', 'committee', 'department']
+        || (isJudge() && resource.data.by == request.auth.uid));
+      allow create, update: if isJudge()
+        && request.resource.data.keys().hasOnly(['stage', 'code', 'track', 'by', 'byName', 'marks', 'total', 'note', 'at'])
+        && request.resource.data.by == request.auth.uid && request.resource.data.byName == me().name
+        && request.resource.data.at == request.time && text(request.resource.data.note, 0, 1000)
+        && request.resource.data.stage in ['district', 'final'] && request.resource.data.stage == judging().stage
+        && id == request.resource.data.stage + '_' + request.resource.data.code + '_' + request.auth.uid
+        && get(regPath(request.resource.data.code)).data.status == 'accepted'
+        && get(regPath(request.resource.data.code)).data.track == request.resource.data.track
+        && (request.resource.data.stage == 'district' || request.resource.data.code in judging().finalists)
+        && validMarks(request.resource.data.track, request.resource.data.marks, request.resource.data.total);
+      allow delete: if isAdmin();
+    }
+
     // ---------- حسابات الكادر ----------
     match /staff/{uid} {
       allow get: if request.auth != null && (request.auth.uid == uid || isAdmin());
