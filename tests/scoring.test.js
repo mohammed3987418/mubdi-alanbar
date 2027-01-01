@@ -59,3 +59,12 @@ test("الفائزون للنشر: بلا لقب للمنفرد، وثلاثة �
   assert.deepEqual(winners("final", regs, scores, ["A", "B", "C", "D"], br).map((x) => x.reg.code + x.place), ["T1", "S2", "A1", "B2", "C3"]);
   assert.deepEqual(winners("district", regs, [], [], br).map((x) => x.reg.code), ["S"]);
 });
+
+test("ملف ZIP سليم", async () => {
+  const { zip, crc32, safeName } = await import("../js/zip.js");
+  assert.equal(crc32(new TextEncoder().encode("123456789")), 0xcbf43926);
+  assert.equal(safeName('فريق: أ/ب* "ج". '), "فريق أ ب ج");
+  const b = Buffer.concat(zip([["أ/نص.txt", "مرحبا"], ["b.bin", new Uint8Array([1, 2, 3])]]).map((x) => Buffer.from(x)));
+  assert.equal(b.readUInt32LE(0), 0x04034b50); assert.equal(b.readUInt32LE(b.length - 22), 0x06054b50); assert.equal(b.readUInt16LE(b.length - 12), 2);
+  assert.equal(b.readUInt32LE(b.readUInt32LE(b.length - 6)), 0x02014b50);
+});

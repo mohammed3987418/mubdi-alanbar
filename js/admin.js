@@ -8,6 +8,7 @@ import { h, $, options, notice, explain, NOT_CONFIGURED, fmtDate, arDigits, csvC
 import { validate, normalizePhone, isMinor, nameKey, ageOn } from "./schema.js";
 import { codeEl, trackTag } from "./card.js";
 import { renderJudging, canJudge, seesResults } from "./judging.js";
+import { renderBackup } from "./backup.js";
 import { renderSumo } from "./sumo.js";
 import { renderAttendance, stopCamera } from "./attendance.js";
 import { renderResults, seesCertificates } from "./results.js";
@@ -85,7 +86,7 @@ const visible = () => {
 
 // ---------- العرض ----------
 function render() {
-  const tabs = { regs: "الطلبات", stats: "الإحصائيات", ...((canJudge(me) || seesResults(me)) && { judging: "التحكيم" }), attend: "الحضور", ...(seesCertificates(me) && { results: "النتائج والشهادات" }), ...(me.role === "admin" && { staff: "الكادر", settings: "إعدادات التسجيل" }) };
+  const tabs = { regs: "الطلبات", stats: "الإحصائيات", ...((canJudge(me) || seesResults(me)) && { judging: "التحكيم" }), attend: "الحضور", ...(seesCertificates(me) && { results: "النتائج والشهادات" }), ...(me.role === "admin" && { staff: "الكادر", settings: "إعدادات التسجيل", backup: "نسخة احتياطية" }) };
   const button = ([k, t], cls) => h("button", { class: cls, role: "tab", "aria-selected": String(k === tab), onclick: () => { tab = k; notice(msg, ""); render(); } }, t);
   $("#tabs").replaceChildren(...Object.entries(tabs).map((x) => button(x)));
   $("#trackTabs").replaceChildren(...Object.entries(TRACKS).map((x) => button(x, "k-" + x[0])));
@@ -95,7 +96,7 @@ function render() {
   const ctx = { me, regs, content, msg, dlg, body, busy, seesAll: seesAll() };
   $("#panel [aria-selected=true]")?.scrollIntoView({ block: "nearest", inline: "center" });
   if (TRACKS[tab]) return renderTrack(tab, ctx);
-  ({ regs: renderRegs, stats: renderStats, judging: () => renderJudging(ctx), attend: () => renderAttendance(ctx), results: () => renderResults(ctx), staff: renderStaff, settings: renderSettings })[tab]();
+  ({ regs: renderRegs, stats: renderStats, judging: () => renderJudging(ctx), attend: () => renderAttendance(ctx), results: () => renderResults(ctx), staff: renderStaff, settings: renderSettings, backup: () => renderBackup({ ...ctx, csv: (list) => "\ufeff" + csvLines(list).join("\r\n") }) })[tab]();
 }
 
 // صفحة المسار: أعداده، ثم المنافسة أو قائمة فرقه
@@ -375,15 +376,16 @@ function edit(r) {
 }
 
 // ---------- التصدير ----------
-function exportCsv() {
+const exportCsv = () => downloadCsv("registrations.csv", csvLines(visible()));
+function csvLines(list) {
   const phone = (v) => (v ? `"=""${v}"""` : ""); // يحفظ الصفر الأول
   const head = ["رقم الطلب", "الحالة", "القضاء", "الناحية", "نوع الجهة", "اسم الجهة", "الفئة", "المسار", "الفريق", "عنوان المشروع", "نوع المشروع",
     "الاسم", "الصفة", "تاريخ الميلاد", "المدرسة أو الكلية", "المرحلة أو الاختصاص", "سنة التخرج", "الدور", "الهاتف", "هاتف ولي الأمر", "المشرف", "الخبرة", "التدريب", "الأجهزة", "تاريخ التقديم"];
-  const lines = visible().flatMap((r) => r.members.map((m, i) => [r.code, STATUS[r.status], r.district, r.subdistrict, ENTITY_TYPES[r.entityType], r.entityName,
+  const lines = list.flatMap((r) => r.members.map((m, i) => [r.code, STATUS[r.status], r.district, r.subdistrict, ENTITY_TYPES[r.entityType], r.entityName,
     CATEGORIES[r.category], TRACKS[r.track], r.teamName, r.projectTitle, PROJECT_TYPES[r.projectType], m.name, i ? "عضو" : "ممثل", m.birthDate, m.institution, m.stage,
     m.gradYear || "", m.role].map(csvCell).concat(phone(r.phone), phone(r.guardianPhone),
     [r.supervisor, EXPERIENCE[r.experience], r.training ? "نعم" : "لا", r.equipment, r.createdAt.toDate().toISOString().slice(0, 10)].map(csvCell)).join(",")));
-  downloadCsv("registrations.csv", [head.map(csvCell).join(","), ...lines]);
+  return [head.map(csvCell).join(","), ...lines];
 }
 
 // ---------- الكادر ----------
