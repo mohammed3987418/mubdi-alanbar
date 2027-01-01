@@ -3,7 +3,11 @@
 main() {
 set -euo pipefail
 PROJECT=anbar-mubd3
-RAW=https://raw.githubusercontent.com/mohammed3987418/mubdi-alanbar/main/firestore.rules
+REPO=mohammed3987418/mubdi-alanbar
+# رابط مثبت على آخر نسخة، لأن رابط main يبقى قديمًا عدة دقائق بعد كل تحديث
+SHA=$(git ls-remote "https://github.com/$REPO" refs/heads/main | cut -f1)
+[ ${#SHA} = 40 ] || { echo "FAILED: cannot read the latest version from GitHub"; exit 1; }
+RAW=https://raw.githubusercontent.com/$REPO/$SHA/firestore.rules
 API=${API:-https://firebaserules.googleapis.com/v1}
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 curl -fsS "$RAW" -o "$T/rules"
@@ -24,6 +28,6 @@ call GET releases/cloud.firestore
 LIVE=$(field rulesetName)
 call GET "rulesets/${LIVE##*/}"
 python3 -c 'import json,sys; a=json.load(open(sys.argv[1]))["source"]["files"][0]["content"]; b=open(sys.argv[2],encoding="utf-8").read(); sys.exit(a.strip()!=b.strip())' "$T/out" "$T/rules" \
-  && echo "DONE: the new rules are live on $PROJECT" || { echo "FAILED: live rules differ"; exit 1; }
+  && echo "DONE: rules version ${SHA:0:7} are live on $PROJECT" || { echo "FAILED: live rules differ"; exit 1; }
 }
 main
