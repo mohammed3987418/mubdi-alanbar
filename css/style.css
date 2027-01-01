@@ -96,16 +96,19 @@ section>h2,.wrap>h2{margin-bottom:1rem}
 .route h3{font-size:1.3rem;color:var(--navy)}
 .route p{margin:.3rem 0 0}
 
-/* أفكار روبوتية: مشهد واحد متصل من ثلاثة أماكن */
-.bots .head{display:flex;justify-content:space-between;align-items:baseline;gap:1rem;flex-wrap:wrap}
-.bots ul{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(3,1fr)}
-.bots li>svg{display:block;width:calc(100% + 1px);height:auto}
-.bots{overflow-x:clip}
-.bots li>div{padding:1.4rem clamp(1.1rem,2.5vw,2.25rem) 0}
-.bots h3{font-size:1.5rem;color:var(--navy)}
-.bots li p{margin:.3rem 0 0;max-width:36ch}
-.bots .need{color:var(--soft)}.bots .need b{color:var(--teal)}
-.bots>.wrap:last-child{margin-top:2.25rem}.bots>.wrap p{margin:0}
+/* أفكار روبوتية: روبوتات صغيرة تسير في طريق تحت الواجهة */
+.home .bots{padding-top:0;padding-bottom:clamp(2.5rem,5vw,3.5rem)}
+.parade{--s:.42px;position:relative;height:11.5rem;overflow:hidden;container-type:inline-size;background:linear-gradient(#fbe0ae 0 82%,#17324d 82%)}
+.parade::after{content:"";position:absolute;inset:auto 0 .9rem;height:4px;background:repeating-linear-gradient(90deg,#f5b041 0 28px,transparent 28px 56px)}
+.bot{position:absolute;left:100%;bottom:18%;overflow:visible;animation:drive 27s linear infinite}
+.b-med{width:calc(280*var(--s));height:calc(318*var(--s))}
+.b-agri{width:calc(276*var(--s));height:calc(192*var(--s));animation-delay:-9s}
+.b-rescue{width:calc(330*var(--s));height:calc(268*var(--s));animation-delay:-18s}
+.bots .head{display:flex;justify-content:space-between;align-items:baseline;gap:0 1rem;flex-wrap:wrap;margin-top:2.25rem}
+.home .bots h2{font-size:clamp(1.5rem,3vw,2rem);margin-bottom:.75rem}
+.bots ul{list-style:none;padding:0;margin:0 0 1rem;display:grid;grid-template-columns:repeat(3,1fr);gap:1rem 2.5rem}
+.bots h3{font-size:1.2rem;color:var(--navy)}
+.bots p{margin:.15rem 0 0}
 #botsToggle{font:inherit;color:var(--teal);background:none;border:0;padding:.35rem 0;text-decoration:underline;text-underline-offset:.3em;cursor:pointer}
 .bots svg [class]{transform-box:fill-box;transform-origin:center}
 .bots .spin{animation:spin 5s linear infinite}
@@ -115,15 +118,13 @@ section>h2,.wrap>h2{margin-bottom:1rem}
 .bots .blink{animation:blink 4.5s infinite}
 .bots .lamp{animation:lamp 1.6s ease-in-out infinite}
 .bots .pulse{stroke-dasharray:100;animation:pulse 2.2s linear infinite}
-.bots .drip,.bots .rain{animation:drip 1.5s ease-in infinite}
-.bots .sway{transform-origin:50% 40%;animation:nod 6s ease-in-out infinite}
-.bots .grow{transform-origin:50% 100%;animation:grow 7s ease-in-out infinite}
-.bots .g2{animation-delay:-2s}.bots .g3{animation-delay:-4s}
+.bots .rain{animation:drip 1.5s ease-in infinite}
 .bots .arm{transform-origin:100% 100%;animation:arm 4.5s ease-in-out infinite}
 .bots .lift{transform-origin:100% 50%;animation-name:lift}
 .bots .beam{transform-box:view-box;transform-origin:262px 142px;animation:beam 6s ease-in-out infinite}
 .bots .belt{animation:belt 1s linear infinite}
-.bots.still svg *{animation-play-state:paused!important}
+.bots.still svg,.bots.still svg *{animation-play-state:paused!important}
+@keyframes drive{from{transform:translateX(0)}to{transform:translateX(calc(-100cqw - 100%))}}
 @keyframes spin{to{transform:rotate(-360deg)}}
 @keyframes bob{50%{transform:translateY(-4px)}}
 @keyframes nod{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg)}}
@@ -132,7 +133,6 @@ section>h2,.wrap>h2{margin-bottom:1rem}
 @keyframes lamp{50%{opacity:.35}}
 @keyframes pulse{0%{stroke-dashoffset:100}65%,100%{stroke-dashoffset:0}}
 @keyframes drip{0%{transform:none;opacity:0}20%{opacity:1}100%{transform:translateY(38px);opacity:0}}
-@keyframes grow{0%,100%{transform:scale(.72)}50%{transform:scale(1.12)}}
 @keyframes arm{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(5deg)}}
 @keyframes lift{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(12deg)}}
 @keyframes beam{0%,100%{transform:rotate(-6deg)}50%{transform:rotate(7deg)}}
@@ -297,7 +297,7 @@ dialog::backdrop{background:rgb(23 50 77/.55)}
   .route ol{grid-template-columns:1fr}
   .route li{padding:.35rem 0 2rem;padding-inline-start:5rem;min-height:5.5rem}
   .route li:not(:last-child)::after{inset-inline:1.7rem auto;top:3.6rem;bottom:0;height:auto;width:4px}
-  .bots ul{grid-template-columns:1fr;gap:2.25rem}
+  .parade{--s:.33px;height:9.5rem}.bot{animation-duration:18s}.b-agri{animation-delay:-6s}.b-rescue{animation-delay:-12s}.bots ul{grid-template-columns:1fr;gap:.9rem}
   .try .wrap{gap:0}.try-text{display:contents}.try figure{order:1;margin-top:1.5rem}.try #wardPanel{order:2}.try .more{order:3}.rooms{margin-top:.5rem}
   .try .wrap,.rules,.stats,#terms{grid-template-columns:1fr}
   .form-page form{grid-template-columns:minmax(0,1fr)}
@@ -315,7 +315,7 @@ dialog::backdrop{background:rgb(23 50 77/.55)}
   .kv{grid-template-columns:1fr;gap:0}
   .kv dd{margin-bottom:.6rem}
 }
-@media (prefers-reduced-motion:reduce){.bots svg *{animation:none!important}.bots .pulse{stroke-dasharray:none}#botsToggle{display:none}html{scroll-behavior:auto}.tracks svg{transition:none}.tracks a:hover svg{transform:none}}
+@media (prefers-reduced-motion:reduce){.bots svg,.bots svg *{animation:none!important}.b-med{left:70%}.b-agri{left:39%}.b-rescue{left:4%}.bots .pulse{stroke-dasharray:none}#botsToggle{display:none}html{scroll-behavior:auto}.tracks svg{transition:none}.tracks a:hover svg{transform:none}}
 @media print{
   .band,footer,.tabs,.filters,.tools,.actions,.no-print,.notice{display:none!important}
   *{print-color-adjust:exact;-webkit-print-color-adjust:exact}
