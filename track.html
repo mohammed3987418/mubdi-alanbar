@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com http://127.0.0.1:8080 http://127.0.0.1:9099; img-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="متابعة حالة طلب التسجيل">
+<meta name="theme-color" content="#00695c">
+<meta name="referrer" content="no-referrer">
+<title>متابعة طلب | مبدع الأنبار</title>
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body class="soft">
+<header class="band">
+<div class="wrap bar"><a class="brand" href="index.html"><img src="assets/anbar-logo.webp" width="64" height="64" alt="شعار محافظة الأنبار"><span>مبدع الأنبار</span></a><nav aria-label="الصفحات"><a href="index.html">الرئيسية</a><a href="register.html">التسجيل</a><a href="track.html" aria-current="page">متابعة طلب</a></nav></div>
+<div class="wrap page-title"><div><h1>متابعة طلب</h1><p>اكتب رقم الطلب الذي حصلت عليه بعد التسجيل.</p></div><svg viewBox="0 0 320 170" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M308 92c-20-60-70-70-84-28s34 76 58 44-44-88-82-54-16 92 26 88 30-96-22-98-64 58-36 86 62 4 46-32-62-22-76 4-20 0-30 0H92" stroke="#7fd1c4"/></g><circle cx="52" cy="102" r="38" fill="#f5b041"/><path d="M35 103l12 13 23-27" fill="none" stroke="#17324d" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+</header>
+<main class="narrow"><section>
+<form id="find" class="grid" novalidate>
+<div class="field"><label for="code">رقم الطلب</label><input id="code" dir="ltr" autocomplete="off" autocapitalize="characters" placeholder="RB-XXXXX-XXXXX"></div>
+<div class="actions"><button class="btn">اعرض الحالة</button></div>
+</form>
+<div id="msg" class="notice" role="alert" hidden></div>
+<div id="view" aria-live="polite"></div>
+</section></main>
+<footer><div class="wrap"><div class="org"><img src="assets/anbar-logo.webp" width="72" height="72" alt="" loading="lazy"><span>محافظة الأنبار، قسم شؤون الإبداع والابتكار<br>مبدع الأنبار، محور البرمجة والروبوت</span></div><a href="admin.html">دخول الكادر</a></div></footer>
+<script type="module" src="js/track.js"></script>
+</body>
+</html>

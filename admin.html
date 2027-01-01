@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com http://127.0.0.1:8080 http://127.0.0.1:9099; img-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="لوحة إدارة طلبات التسجيل">
+<meta name="theme-color" content="#00695c">
+<meta name="robots" content="noindex">
+<title>لوحة الإدارة | مبدع الأنبار</title>
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body class="admin">
+<header class="band"><div class="wrap bar"><a class="brand" href="index.html"><img src="assets/anbar-logo.webp" width="64" height="64" alt="شعار محافظة الأنبار"><span>مبدع الأنبار</span></a><span id="who"></span><button class="btn alt small" id="logout" hidden>تسجيل الخروج</button></div></header>
+<main class="wrap">
+<div id="msg" class="notice" role="alert" hidden></div>
+<section id="login" hidden><div class="narrow">
+<h1>دخول الكادر</h1>
+<form id="loginForm" class="grid" novalidate>
+<div class="field"><label for="email">البريد الإلكتروني</label><input id="email" type="email" autocomplete="username"></div>
+<div class="field"><label for="password">كلمة المرور</label><input id="password" type="password" autocomplete="current-password"></div>
+<div class="actions full"><button class="btn">دخول</button><button type="button" class="btn alt" id="reset">إرسال رابط تعيين كلمة المرور</button></div>
+</form></div></section>
+<div id="panel" hidden>
+<div class="tabs" role="tablist" id="tabs"></div>
+<div id="content"></div>
+</div>
+</main>
+<dialog id="dlg" aria-labelledby="dlgTitle"><div class="dlg-head"><h2 id="dlgTitle"></h2><button class="btn alt small" id="dlgClose">إغلاق</button></div><div class="dlg-body" id="dlgBody"></div></dialog>
+<script type="module" src="js/admin.js"></script>
+</body>
+</html>

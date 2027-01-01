@@ -1,0 +1,174 @@
+import { test, before, after, beforeEach } from "node:test";
+import { readFileSync } from "node:fs";
+import { initializeTestEnvironment, assertFails, assertSucceeds } from "@firebase/rules-unit-testing";
+import { doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, collection, query, where, writeBatch, serverTimestamp, Timestamp, Bytes }
+  from "firebase/firestore";
+
+const CODE = "RB-ABCDE-23456", YEAR = new Date().getUTCFullYear();
+let env;
+const anon = () => env.unauthenticatedContext().firestore();
+const as = (uid) => env.authenticatedContext(uid).firestore();
+const member = (n) => ({ name: `أحمد علي حسن ${n}`, birthDate: "2010-05-01", institution: "ثانوية الرمادي", stage: "الخامس", gradYear: 0, role: "البرمجة" });
+const empty = { problem: "", beneficiary: "", idea: "", needs: "" };
+const full = { problem: "هدر الماء", beneficiary: "المزارع", idea: "حساس رطوبة", needs: "كهرباء" };
+const reg = (over = {}) => ({
+  district: "الرمادي", subdistrict: "", entityType: "school", entityName: "ثانوية الرمادي", category: "school", track: "sumo",
+  teamName: "الصقور", projectTitle: "", projectType: "", projectLink: "", summary: empty, helpReceived: "", members: [member("أ"), member("ب")],
+  phone: "07801234567", guardianPhone: "07701234567", supervisor: "", experience: "beginner", training: true, equipment: "",
+  declared: true, status: "submitted", note: "", round: 0, correctedAt: null, correctionText: "",
+  createdAt: serverTimestamp(), updatedAt: serverTimestamp(), updatedBy: "", ...over });
+const file = (size = 100, type = "image/jpeg") => ({ type, data: Bytes.fromUint8Array(new Uint8Array(size)) });
+const track = (over = {}) => ({ status: "submitted", note: "", track: "sumo", round: 0, correctedAt: null, updatedAt: serverTimestamp(), ...over });
+
+function submit(db, over = {}, { code = CODE, files, noTracking } = {}) {
+  const b = writeBatch(db), r = reg(over);
+  b.set(doc(db, "registrations", code), r);
+  if (!noTracking) b.set(doc(db, "tracking", code), track({ track: r.track }));
+  for (const [id, f] of files || r.members.map((_, i) => [`id_${i}`, file()])) b.set(doc(db, "registrations", code, "files", id), f);
+  return b.commit();
+}
+function move(db, uid, to, { note = "", round = 0, code = CODE, trackStatus = to } = {}) {
+  const b = writeBatch(db), s = { note, round, correctedAt: null, updatedAt: serverTimestamp() };
+  b.update(doc(db, "registrations", code), { ...s, status: to, correctionText: "", updatedBy: uid });
+  b.update(doc(db, "tracking", code), { ...s, status: trackStatus });
+  return b.commit();
+}
+function correct(db, { round = 1, text = "تم" } = {}) {
+  const b = writeBatch(db), at = serverTimestamp();
+  b.update(doc(db, "registrations", CODE), { correctedAt: at, correctionText: text });
+  b.update(doc(db, "tracking", CODE), { correctedAt: at });
+  b.set(doc(db, "registrations", CODE, "files", `r${round}_0`), file());
+  return b.commit();
+}
+const settings = (v) => env.withSecurityRulesDisabled((c) => setDoc(doc(c.firestore(), "settings/public"), { open: true, closesAt: null, message: "", ...v }));
+
+before(async () => {
+  env = await initializeTestEnvironment({ projectId: "demo-rules", firestore: { host: "127.0.0.1", port: 8080, rules: readFileSync(new URL("../firestore.rules", import.meta.url), "utf8") } });
+});
+after(() => env.cleanup());
+beforeEach(async () => {
+  await env.clearFirestore();
+  await settings({});
+  await env.withSecurityRulesDisabled(async (c) => {
+    const put = (id, role, district = "", active = true) => setDoc(doc(c.firestore(), "staff", id), { name: "اسم " + id, email: id + "@example.com", role, district, active });
+    await Promise.all([put("admin", "admin"), put("com", "committee"), put("dep", "department"), put("ramadi", "coordinator", "الرمادي"), put("falluja", "coordinator", "الفلوجة"), put("off", "committee", "", false)]);
+  });
+});
+
+test("طلب صحيح يُقبل، وبستة مرفقات بالحجم الأقصى", async () => {
+  await assertSucceeds(submit(anon()));
+  await assertSucceeds(submit(anon(), { members: [1, 2, 3].map(member) }, { code: "RB-ABCDE-23457",
+    files: [0, 1, 2].flatMap((i) => [[`id_${i}`, file(750000)], [`consent_${i}`, file(750000)]]) }));
+});
+test("التسجيل المغلق أو المنتهي مرفوض", async () => {
+  await settings({ open: false });
+  await assertFails(submit(anon()));
+  await settings({ closesAt: Timestamp.fromMillis(Date.now() - 60000) });
+  await assertFails(submit(anon()));
+  await settings({ closesAt: Timestamp.fromMillis(Date.now() + 3600000) });
+  await assertSucceeds(submit(anon()));
+});
+test("شروط الفئات والمسارات", async () => {
+  const p = { projectTitle: "ري ذكي", summary: full, members: [member("أ")], teamName: "" };
+  const g = (y) => ({ category: "graduate", entityType: "university", members: [{ ...member("أ"), gradYear: y }, { ...member("ب"), gradYear: y }] });
+  const ok = [{ track: "systems", projectType: "software", ...p }, { track: "systems", projectType: "both", projectLink: "https://github.com/a/b", ...p },
+    { track: "robots", ...p }, { track: "challenge" }, g(YEAR), g(YEAR - 2), { ...g(YEAR), entityType: "forum" }];
+  for (const [i, o] of ok.entries()) await assertSucceeds(submit(anon(), o, { code: "RB-AAAAA-2222" + "23456789"[i] }));
+  const bad = [{ members: [member("أ")] }, { track: "systems", ...p }, { track: "systems", projectType: "software", ...p, summary: empty },
+    { track: "robots", ...p, projectLink: "javascript:alert(1)" }, { projectTitle: "x y" }, g(YEAR - 3), g(YEAR + 1), g(0), { ...g(YEAR), entityType: "school" },
+    { category: "university" }, { members: [1, 2, 3, 4].map(member) }, { phone: "123" }, { status: "accepted" }, { declared: false }, { extra: 1 },
+    { members: [{ ...member("أ"), admin: true }, member("ب")] }, { members: [{ ...member("أ"), gradYear: YEAR }, member("ب")] },
+    { createdAt: Timestamp.fromMillis(0) }];
+  for (const o of bad) await assertFails(submit(anon(), o));
+});
+test("أثقل طلب ممكن يبقى ضمن حد التعابير، تقديمًا وتصحيحًا", async () => {
+  const x = (n) => "ن".repeat(n), m = { name: x(100), birthDate: "2004-01-01", institution: x(150), stage: x(60), gradYear: YEAR, role: x(300) };
+  await assertSucceeds(submit(anon(), { category: "graduate", entityType: "university", track: "systems", projectType: "both", projectTitle: x(150),
+    projectLink: "https://" + "a".repeat(280), summary: { problem: x(800), beneficiary: x(400), idea: x(999) + "\n", needs: x(600) }, members: [m, m, m],
+    helpReceived: x(1000), equipment: x(500), supervisor: x(100), subdistrict: x(60), entityName: x(150), teamName: x(60) }));
+  await assertSucceeds(updateDoc(doc(as("ramadi"), "registrations", CODE), { members: [m, m, { ...m, role: "تركيب" }], updatedAt: serverTimestamp(), updatedBy: "ramadi" }));
+});
+test("المرفقات: إلزامية ومحدودة النوع والحجم والاسم", async () => {
+  const ok = [["id_0", file()], ["id_1", file()]];
+  await assertFails(submit(anon(), {}, { files: [["id_0", file()]] }));
+  await assertFails(submit(anon(), {}, { files: [...ok, ["consent_0", file(750001)]] }));
+  await assertFails(submit(anon(), {}, { files: [...ok, ["consent_0", file(10, "text/html")]] }));
+  await assertFails(submit(anon(), {}, { files: [...ok, ["other", file()]] }));
+  await assertFails(submit(anon(), {}, { noTracking: true }));
+  await submit(anon());
+  await assertFails(setDoc(doc(anon(), "registrations", CODE, "files", "consent_0"), file()));
+  await assertFails(submit(anon()));
+});
+test("الزائر لا يقرأ أي بيانات شخصية ولا يسرد أرقام الطلبات", async () => {
+  await submit(anon());
+  for (const db of [anon(), as("stranger"), as("off")]) {
+    await assertFails(getDoc(doc(db, "registrations", CODE)));
+    await assertFails(getDocs(collection(db, "registrations")));
+    await assertFails(getDoc(doc(db, "registrations", CODE, "files", "id_0")));
+    await assertFails(getDocs(collection(db, "tracking")));
+    await assertFails(getDocs(collection(db, "staff")));
+    await assertFails(deleteDoc(doc(db, "registrations", CODE)));
+  }
+  await assertSucceeds(getDoc(doc(anon(), "tracking", CODE)));
+});
+test("المنسق يرى قضاءه فقط", async () => {
+  await submit(anon());
+  await assertSucceeds(getDocs(query(collection(as("ramadi"), "registrations"), where("district", "==", "الرمادي"))));
+  await assertSucceeds(getDocs(collection(as("ramadi"), "registrations", CODE, "files")));
+  await assertFails(getDocs(collection(as("ramadi"), "registrations")));
+  await assertFails(getDoc(doc(as("falluja"), "registrations", CODE)));
+  await assertFails(getDocs(collection(as("falluja"), "registrations", CODE, "files")));
+  await assertFails(move(as("falluja"), "falluja", "verified"));
+  await assertSucceeds(getDocs(collection(as("com"), "registrations")));
+});
+test("تسلسل الاعتماد لا يُتجاوز", async () => {
+  await submit(anon());
+  await assertFails(move(as("ramadi"), "ramadi", "accepted"));
+  await assertFails(move(as("com"), "com", "nominated"));
+  await assertFails(move(as("dep"), "dep", "accepted"));
+  await assertFails(move(as("ramadi"), "ramadi", "verified", { trackStatus: "accepted" }));
+  await assertFails(move(as("ramadi"), "com", "verified"));
+  await assertSucceeds(move(as("ramadi"), "ramadi", "verified"));
+  await assertFails(move(as("ramadi"), "ramadi", "incomplete", { note: "ناقص", round: 1 }));
+  await assertSucceeds(move(as("com"), "com", "nominated"));
+  await assertFails(move(as("com"), "com", "accepted"));
+  await assertSucceeds(move(as("dep"), "dep", "accepted"));
+});
+test("الاستكمال: عند الطلب فقط ومرة واحدة", async () => {
+  await submit(anon());
+  await assertFails(correct(anon()));
+  await assertFails(move(as("ramadi"), "ramadi", "incomplete", { round: 1 }));
+  await assertSucceeds(move(as("ramadi"), "ramadi", "incomplete", { note: "أرفق الموافقة", round: 1 }));
+  await assertFails(correct(anon(), { round: 2 }));
+  await assertFails(updateDoc(doc(anon(), "registrations", CODE), { status: "accepted" }));
+  await assertSucceeds(correct(anon()));
+  await assertFails(correct(anon()));
+  await assertSucceeds(move(as("ramadi"), "ramadi", "incomplete", { note: "غير واضحة", round: 2 }));
+  await assertSucceeds(correct(anon(), { round: 2 }));
+});
+test("تصحيح البيانات والحذف والسجل", async () => {
+  await submit(anon());
+  const edit = (uid, o) => updateDoc(doc(as(uid), "registrations", CODE), { ...o, updatedAt: serverTimestamp(), updatedBy: uid });
+  await assertSucceeds(edit("ramadi", { phone: "07901234567" }));
+  await assertFails(edit("ramadi", { phone: "x" }));
+  await assertFails(edit("ramadi", { district: "الفلوجة" }));
+  await assertSucceeds(edit("com", { district: "الفلوجة" }));
+  await assertFails(edit("dep", { phone: "07901234567" }));
+  const entry = (uid, name) => setDoc(doc(collection(as(uid), "registrations", CODE, "log")), { by: uid, byName: name, action: "verified", note: "", correctionText: "", at: serverTimestamp() });
+  await assertSucceeds(entry("com", "اسم com"));
+  await assertFails(entry("com", "منتحل"));
+  await assertFails(deleteDoc(doc(as("com"), "registrations", CODE)));
+  await assertSucceeds(deleteDoc(doc(as("admin"), "registrations", CODE)));
+});
+test("الكادر والإعدادات للمدير وحده", async () => {
+  const s = { name: "شخص", email: "x@example.com", role: "coordinator", district: "هيت", active: true };
+  await assertFails(setDoc(doc(as("stranger"), "staff/stranger"), { ...s, role: "admin" }));
+  await assertFails(setDoc(doc(as("com"), "staff/new"), s));
+  await assertSucceeds(setDoc(doc(as("admin"), "staff/new"), s));
+  await assertFails(setDoc(doc(as("admin"), "staff/new"), { ...s, district: "" }));
+  await assertFails(updateDoc(doc(as("admin"), "staff/admin"), { active: false }));
+  const v = { open: false, closesAt: null, message: "" };
+  await assertFails(setDoc(doc(as("com"), "settings/public"), v));
+  await assertSucceeds(setDoc(doc(as("admin"), "settings/public"), v));
+  await assertSucceeds(getDoc(doc(anon(), "settings/public")));
+});

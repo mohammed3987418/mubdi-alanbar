@@ -1,0 +1,224 @@
+rules_version = '2';
+
+// قواعد حماية نظام التسجيل - محور البرمجة والروبوت
+// المبدأ: المتقدم يرسل ولا يقرأ أي بيانات شخصية، والكادر يقرأ بحسب دوره وقضائه.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- الكادر ----------
+    function staffPath() { return /databases/$(database)/documents/staff/$(request.auth.uid); }
+    function isStaff() {
+      return request.auth != null && exists(staffPath()) && get(staffPath()).data.active == true;
+    }
+    function me() { return get(staffPath()).data; }
+    function isAdmin() { return isStaff() && me().role == 'admin'; }
+    function canSee(district) {
+      return isStaff() && (me().role in ['admin', 'committee', 'department']
+        || (me().role == 'coordinator' && me().district == district));
+    }
+
+    // ---------- أدوات ----------
+    function regPath(code) { return /databases/$(database)/documents/registrations/$(code); }
+    function regAfter(code) { return getAfter(regPath(code)).data; }
+    function text(v, min, max) { return v is string && v.size() >= min && v.size() <= max; }
+
+    // ---------- صحة بيانات الاستمارة ----------
+    // تنبيه: حد Firestore ألف تعبير لكل تحقق، لذلك تُفحص النصوص بنمط واحد (matches) بدل عدة شروط.
+    function formKeys() {
+      return ['district', 'subdistrict', 'entityType', 'entityName', 'category', 'track', 'teamName',
+        'projectTitle', 'projectType', 'projectLink', 'summary', 'helpReceived', 'members', 'phone',
+        'guardianPhone', 'supervisor', 'experience', 'training', 'equipment', 'updatedAt', 'updatedBy'];
+    }
+    function validMember(m, graduate, year) {
+      return m.keys().hasOnly(['name', 'birthDate', 'institution', 'stage', 'gradYear', 'role'])
+        && m.name.matches('(?s)^.{5,100}$')
+        && m.birthDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && m.institution.matches('(?s)^.{2,150}$')
+        && m.stage.matches('(?s)^.{1,60}$')
+        && m.role.matches('(?s)^.{2,300}$')
+        // للمتخرج: سنة التخرج ضمن آخر سنتين من تاريخ التقديم، ولغيره صفر
+        && (graduate ? (m.gradYear is int && m.gradYear >= year - 2 && m.gradYear <= year) : m.gradYear == 0);
+    }
+    function validMembers(list, graduate, year) {
+      return list.size() >= 1 && list.size() <= 3
+        && validMember(list[0], graduate, year)
+        && (list.size() < 2 || validMember(list[1], graduate, year))
+        && (list.size() < 3 || validMember(list[2], graduate, year));
+    }
+    function validProject(d) {
+      return d.track in ['systems', 'robots']
+        ? (d.projectTitle.matches('(?s)^.{2,150}$')
+           && (d.track == 'systems' ? d.projectType in ['software', 'hardware', 'both'] : d.projectType == '')
+           && d.projectLink.matches('^(https://[^ ]{1,290})?$')
+           && d.summary.keys().hasOnly(['problem', 'beneficiary', 'idea', 'needs'])
+           && d.summary.problem.matches('(?s)^.{2,800}$') && d.summary.beneficiary.matches('(?s)^.{2,400}$')
+           && d.summary.idea.matches('(?s)^.{2,1000}$') && d.summary.needs.matches('(?s)^.{2,600}$'))
+        : (d.projectTitle == '' && d.projectType == '' && d.projectLink == ''
+           && d.summary == {'problem': '', 'beneficiary': '', 'idea': '', 'needs': ''});
+    }
+    function validEntity(type, category) {
+      return type == 'forum' ? category in ['school', 'university', 'graduate']
+        : type == 'school' ? category == 'school'
+        : type == 'university' && category in ['university', 'graduate'];
+    }
+    function validData(d) {
+      return d.members is list
+        && validMembers(d.members, d.category == 'graduate', d.createdAt.year())
+        && (d.track in ['systems', 'robots'] || (d.track in ['sumo', 'challenge'] && d.members.size() >= 2))
+        && validProject(d) && validEntity(d.entityType, d.category)
+        && d.district.matches('(?s)^.{2,40}$') && d.subdistrict.matches('(?s)^.{0,60}$')
+        && d.entityName.matches('(?s)^.{2,150}$')
+        && d.teamName.matches('(?s)^.{0,60}$') && (d.members.size() < 2 || d.teamName.size() >= 2)
+        && d.helpReceived.matches('(?s)^.{0,1000}$') && d.equipment.matches('(?s)^.{0,500}$')
+        && d.supervisor.matches('(?s)^.{0,100}$')
+        && d.phone.matches('^07[0-9]{9}$') && d.guardianPhone.matches('^(07[0-9]{9})?$')
+        && d.experience in ['beginner', 'intermediate', 'advanced'] && d.training is bool;
+    }
+
+    function registrationOpen() {
+      let s = get(/databases/$(database)/documents/settings/public).data;
+      return s.open == true && (s.closesAt == null || request.time < s.closesAt);
+    }
+    function proofAttached(code, i) {
+      return existsAfter(/databases/$(database)/documents/registrations/$(code)/files/$('id_' + string(i)));
+    }
+
+    // ---------- انتقال حالات الطلب ----------
+    function allowedMove(role, from, to) {
+      return role == 'admin'
+        || (role == 'coordinator' && from in ['submitted', 'incomplete'] && to in ['incomplete', 'verified'])
+        || (role == 'committee' && from == 'verified' && to in ['incomplete', 'nominated', 'rejected'])
+        || (role == 'department' && from == 'nominated' && to in ['verified', 'accepted', 'rejected']);
+    }
+
+    // ---------- الإعدادات العامة ----------
+    match /settings/public {
+      allow read: if true;
+      allow write: if isAdmin()
+        && request.resource.data.keys().hasOnly(['open', 'closesAt', 'message'])
+        && request.resource.data.open is bool
+        && (request.resource.data.closesAt == null || request.resource.data.closesAt is timestamp)
+        && text(request.resource.data.message, 0, 500);
+    }
+
+    // ---------- حسابات الكادر ----------
+    match /staff/{uid} {
+      allow get: if request.auth != null && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      // لا يعدّل المدير حسابه بنفسه حتى لا يفقد النظام مديره بالخطأ
+      allow create, update: if isAdmin() && uid != request.auth.uid
+        && request.resource.data.keys().hasOnly(['name', 'email', 'role', 'district', 'active'])
+        && text(request.resource.data.name, 2, 100) && text(request.resource.data.email, 5, 200)
+        && request.resource.data.role in ['admin', 'committee', 'department', 'coordinator']
+        && text(request.resource.data.district, request.resource.data.role == 'coordinator' ? 2 : 0, 40)
+        && request.resource.data.active is bool;
+    }
+
+    // ---------- الطلبات ----------
+    match /registrations/{code} {
+      allow read: if canSee(resource.data.district);
+
+      allow create: if code.matches('^RB-[2-9A-HJ-NP-Z]{5}-[2-9A-HJ-NP-Z]{5}$')
+        && registrationOpen()
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.keys().size() == 28
+        && request.resource.data.keys().hasOnly(formKeys().concat(
+             ['declared', 'status', 'note', 'round', 'correctedAt', 'correctionText', 'createdAt']))
+        && validData(request.resource.data)
+        && request.resource.data.declared == true
+        && request.resource.data.status == 'submitted'
+        && request.resource.data.note == '' && request.resource.data.round == 0
+        && request.resource.data.correctedAt == null && request.resource.data.correctionText == ''
+        && request.resource.data.updatedBy == ''
+        && existsAfter(/databases/$(database)/documents/tracking/$(code))
+        && proofAttached(code, 0)
+        && (request.resource.data.members.size() < 2 || proofAttached(code, 1))
+        && (request.resource.data.members.size() < 3 || proofAttached(code, 2));
+
+      // المتقدم: يرسل الاستكمال مرة واحدة لكل طلب استكمال، دون قراءة الطلب
+      allow update: if resource.data.status == 'incomplete' && resource.data.correctedAt == null
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['correctedAt', 'correctionText'])
+        && request.resource.data.correctedAt == request.time
+        && text(request.resource.data.correctionText, 0, 1000);
+
+      // الكادر: تغيير الحالة
+      allow update: if canSee(resource.data.district)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(
+             ['status', 'note', 'round', 'correctedAt', 'correctionText', 'updatedAt', 'updatedBy'])
+        && request.resource.data.status in ['submitted', 'incomplete', 'verified', 'nominated', 'accepted', 'rejected']
+        && allowedMove(me().role, resource.data.status, request.resource.data.status)
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.updatedBy == request.auth.uid
+        && text(request.resource.data.note, request.resource.data.status == 'incomplete' ? 3 : 0, 1000)
+        && (request.resource.data.status == 'incomplete'
+            ? (request.resource.data.round == resource.data.round + 1
+               && request.resource.data.correctedAt == null && request.resource.data.correctionText == '')
+            : (request.resource.data.round == resource.data.round
+               && request.resource.data.correctedAt == resource.data.correctedAt
+               && request.resource.data.correctionText == resource.data.correctionText))
+        && getAfter(/databases/$(database)/documents/tracking/$(code)).data.status == request.resource.data.status;
+
+      // الكادر: تصحيح بيانات الاستمارة دون تغيير الحالة
+      allow update: if canSee(resource.data.district) && canSee(request.resource.data.district)
+        && (me().role in ['admin', 'committee']
+            || (me().role == 'coordinator' && resource.data.status in ['submitted', 'incomplete']))
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(formKeys())
+        && request.resource.data.keys().size() == 28
+        && request.resource.data.track == resource.data.track
+        && request.resource.data.members.size() == resource.data.members.size()
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.updatedBy == request.auth.uid
+        && validData(request.resource.data);
+
+      allow delete: if isAdmin();
+
+      match /files/{fileId} {
+        allow read: if canSee(get(regPath(code)).data.district);
+        // تُرفع المرفقات في العملية نفسها مع الطلب أو مع الاستكمال فقط
+        allow create: if request.resource.data.keys().hasOnly(['type', 'data'])
+          && request.resource.data.type in ['image/jpeg', 'application/pdf']
+          && request.resource.data.data is bytes
+          && request.resource.data.data.size() > 0 && request.resource.data.data.size() <= 750000
+          && ((regAfter(code).createdAt == request.time && fileId.matches('^(id|consent)_[0-2]$'))
+              || (regAfter(code).correctedAt == request.time
+                  && fileId.matches('^r' + string(regAfter(code).round) + '_[0-4]$')));
+        allow delete: if isAdmin();
+      }
+
+      match /log/{entry} {
+        allow read: if canSee(get(regPath(code)).data.district);
+        allow create: if canSee(get(regPath(code)).data.district)
+          && request.resource.data.keys().hasOnly(['by', 'byName', 'action', 'note', 'correctionText', 'at'])
+          && request.resource.data.by == request.auth.uid && request.resource.data.byName == me().name
+          && text(request.resource.data.action, 1, 40) && text(request.resource.data.note, 0, 1000)
+          && text(request.resource.data.correctionText, 0, 1000)
+          && request.resource.data.at == request.time;
+        allow delete: if isAdmin();
+      }
+    }
+
+    // ---------- المتابعة العامة: الحالة فقط، بلا أي بيانات شخصية ----------
+    match /tracking/{code} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if request.resource.data.keys().hasOnly(['status', 'note', 'track', 'round', 'correctedAt', 'updatedAt'])
+        && regAfter(code).createdAt == request.time
+        && request.resource.data.status == 'submitted' && request.resource.data.note == ''
+        && request.resource.data.track == regAfter(code).track && request.resource.data.round == 0
+        && request.resource.data.correctedAt == null && request.resource.data.updatedAt == request.time;
+      allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['correctedAt'])
+        && request.resource.data.correctedAt == request.time
+        && regAfter(code).correctedAt == request.time;
+      allow update: if canSee(regAfter(code).district)
+        && request.resource.data.keys().hasOnly(['status', 'note', 'track', 'round', 'correctedAt', 'updatedAt'])
+        && regAfter(code).updatedAt == request.time && request.resource.data.updatedAt == request.time
+        && request.resource.data.status == regAfter(code).status
+        && request.resource.data.note == regAfter(code).note
+        && request.resource.data.round == regAfter(code).round
+        && request.resource.data.correctedAt == regAfter(code).correctedAt
+        && request.resource.data.track == regAfter(code).track;
+      allow delete: if isAdmin();
+    }
+  }
+}

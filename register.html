@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com http://127.0.0.1:8080 http://127.0.0.1:9099; img-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="استمارة التسجيل في محور البرمجة والروبوت">
+<meta name="theme-color" content="#00695c">
+<title>استمارة التسجيل | مبدع الأنبار</title>
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body class="soft">
+<header class="band">
+<div class="wrap bar"><a class="brand" href="index.html"><img src="assets/anbar-logo.webp" width="64" height="64" alt="شعار محافظة الأنبار"><span>مبدع الأنبار</span></a><nav aria-label="الصفحات"><a href="index.html">الرئيسية</a><a href="register.html" aria-current="page">التسجيل</a><a href="track.html">متابعة طلب</a></nav></div>
+<div class="wrap page-title"><div><h1>استمارة التسجيل</h1><p>استمارة واحدة لكل مشاركة، يملؤها المشارك أو ممثل الفريق.</p></div><svg viewBox="0 0 320 170" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M115 62H70V30H22M115 85H12M115 108H70v32H22M205 62h45V30h48M205 85h103M205 108h45v32h48"/><path d="M134 40V22M134 130v18"/><path d="M151 40V22M151 130v18"/><path d="M169 40V22M169 130v18"/><path d="M186 40V22M186 130v18"/><rect x="115" y="40" width="90" height="90" rx="12" fill="#00695c" stroke="#17324d"/><path d="M147 70l-15 15 15 15M173 70l15 15-15 15" stroke="#fff" stroke-width="5"/><path d="M166 64l-12 42" stroke="#f5b041" stroke-width="5"/></g><g fill="#00695c"><circle cx="18" cy="30" r="7"/><circle cx="302" cy="30" r="7"/><circle cx="18" cy="140" r="7"/><circle cx="302" cy="140" r="7"/></g><circle cx="12" cy="85" r="7" fill="#f5b041"/><circle cx="308" cy="85" r="7" fill="#f5b041"/></svg></div>
+</header>
+<main class="wrap form-page">
+<div id="top" class="notice" role="status" hidden></div>
+<form id="form" novalidate hidden>
+<nav class="rail" aria-label="أقسام الاستمارة"><ol id="rail"></ol></nav>
+<section>
+<fieldset><legend>جهة التسجيل</legend><div class="grid">
+<div class="field "><label for="district">القضاء</label><select id="district" name="district"></select></div>
+<div class="field "><label for="subdistrict">الناحية <span class="opt">(اختياري)</span></label><input id="subdistrict" name="subdistrict" maxlength="60"></div>
+<div class="field "><label for="entityType">نوع الجهة</label><select id="entityType" name="entityType"></select></div>
+<div class="field "><label for="entityName">اسم الجهة</label><input id="entityName" name="entityName" maxlength="150"></div>
+<div class="field full"><label for="category">الفئة</label><select id="category" name="category"></select><p class="hint">تُحدَّد بحسب الوضع الدراسي للمشاركين، وكل الأعضاء من الفئة نفسها.</p></div>
+</div></fieldset>
+<fieldset><legend>المشاركة</legend><div class="grid">
+<div class="field "><label for="track">المسار</label><select id="track" name="track"></select></div>
+<div class="field "><label for="teamName">اسم الفريق <span class="opt" id="teamOpt">(للفرق فقط)</span></label><input id="teamName" name="teamName" maxlength="60"></div>
+</div></fieldset>
+<fieldset id="project" hidden><legend>المشروع</legend><div class="grid">
+<div class="field "><label for="projectTitle">عنوان المشروع</label><input id="projectTitle" name="projectTitle" maxlength="150"></div>
+<div class="field "><label for="projectType">نوع المشروع</label><select id="projectType" name="projectType"></select></div>
+<div class="full"><p class="label">ملخص المشروع</p><p class="hint">اكتب النص أو الصقه مباشرة في المربعات، دون رفع ملف.</p></div>
+<div id="summary" class="full grid"></div>
+<div class="field full"><label for="projectLink">رابط فيديو أو GitHub للمشروع <span class="opt">(اختياري)</span></label><input id="projectLink" name="projectLink" type="url" maxlength="290" placeholder="https://"></div>
+</div></fieldset>
+<fieldset><legend>المشاركون</legend><p class="hint">اكتب بيانات ممثل الفريق أولًا.</p>
+<div id="members"></div><p class="err" id="err-members" hidden></p>
+<button type="button" class="btn alt" id="addMember">أضف عضوًا</button></fieldset>
+<fieldset><legend>التواصل والاحتياجات</legend><div class="grid">
+<div class="field "><label for="phone">هاتف التواصل</label><input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="07XXXXXXXXX"><p class="hint">يفضّل رقم عليه واتساب.</p></div>
+<div class="field "><label for="guardianPhone">هاتف ولي الأمر <span class="opt">(عند وجود قاصر)</span></label><input id="guardianPhone" name="guardianPhone" type="tel" inputmode="tel" placeholder="07XXXXXXXXX"></div>
+<div class="field "><label for="supervisor">اسم المشرف <span class="opt">(اختياري)</span></label><input id="supervisor" name="supervisor" maxlength="100"></div>
+<div class="field "><label for="experience">مستوى الخبرة</label><select id="experience" name="experience"></select><p class="hint">لا يؤثر في القبول، ويُستخدم لتحديد التدريب.</p></div>
+<div class="field full"><label for="equipment">الأجهزة أو الأدوات المطلوبة <span class="opt">(اختياري)</span></label><textarea id="equipment" name="equipment" maxlength="500"></textarea></div>
+<div class="field full"><label for="helpReceived">المساعدة التي تلقاها الفريق</label><textarea id="helpReceived" name="helpReceived" maxlength="1000"></textarea><p class="hint">اذكر من ساعدكم وفي ماذا، أو اتركه فارغًا إن لم توجد مساعدة.</p></div>
+<label class="check full"><input type="checkbox" id="training" name="training"> نحتاج إلى تدريب</label>
+</div></fieldset>
+<fieldset><legend>الإقرار</legend>
+<label class="check"><input type="checkbox" id="declared" name="declared"> <span>أقرّ بصحة البيانات وألتزم بشروط المشاركة، وأوافق على أن يطّلع كادر المسابقة على البيانات والمرفقات لأغراض التسجيل فقط.</span></label><p class="err" id="err-declared" hidden></p></fieldset>
+<div id="result" class="notice" role="alert" hidden></div>
+<button class="btn" id="submit">أرسل الطلب</button>
+</section>
+</form>
+<section id="done" hidden tabindex="-1"></section>
+</main>
+<footer><div class="wrap"><div class="org"><img src="assets/anbar-logo.webp" width="72" height="72" alt="" loading="lazy"><span>محافظة الأنبار، قسم شؤون الإبداع والابتكار<br>مبدع الأنبار، محور البرمجة والروبوت</span></div><a href="admin.html">دخول الكادر</a></div></footer>
+<script type="module" src="js/register.js"></script>
+</body>
+</html>
