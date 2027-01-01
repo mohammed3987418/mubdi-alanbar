@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">مبدع الأنبار</string>
+    <string name="launch_url" translatable="false">https://mohammed3987418.github.io/mubdi-alanbar/index.html</string>
+    <string name="asset_statements" translatable="false">[{\"relation\": [\"delegate_permission/common.handle_all_urls\"], \"target\": {\"namespace\": \"web\", \"site\": \"https://mohammed3987418.github.io\"}}]</string>
+</resources>

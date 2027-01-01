@@ -6,3 +6,11 @@ node_modules/
 *serviceAccount*.json
 .env*
 *.zip
+android/.gradle/
+android/**/build/
+android/local.properties
+keystore.properties
+*.jks
+*.keystore
+*.apk
+*.aab

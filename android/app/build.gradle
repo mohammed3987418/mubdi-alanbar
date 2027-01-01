@@ -1,0 +1,36 @@
+plugins { id "com.android.application" }
+
+// مفتاح التوقيع خارج المستودع دائمًا: ملف keystore.properties محلي يشير إليه
+def signing = new Properties()
+def signingFile = file(System.getenv("MUBDI_KEYSTORE_PROPERTIES") ?: "../keystore.properties")
+if (signingFile.exists()) signingFile.withInputStream { signing.load(it) }
+
+android {
+    namespace "io.github.mohammed3987418.mubdialanbar"
+    compileSdk 36
+    defaultConfig {
+        applicationId "io.github.mohammed3987418.mubdialanbar" // لا يتغير بعد النشر في المتجر
+        minSdk 24
+        targetSdk 36
+        versionCode 1 // يزداد مع كل رفع إلى المتجر
+        versionName "1.0"
+    }
+    signingConfigs {
+        if (signing.storeFile) release {
+            storeFile file(signing.storeFile)
+            storePassword signing.storePassword
+            keyAlias signing.keyAlias
+            keyPassword signing.keyPassword
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile("proguard-android-optimize.txt")
+            if (signing.storeFile) signingConfig signingConfigs.release
+        }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+dependencies { implementation "com.google.androidbrowserhelper:androidbrowserhelper:2.8.0" }

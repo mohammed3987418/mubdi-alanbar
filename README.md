@@ -95,6 +95,17 @@ git push origin main main:gh-pages
 ## التطبيق
 الموقع نفسه تطبيق يُثبَّت على أندرويد وآيفون (PWA): `manifest.webmanifest` و`sw.js` و`js/pwa.js`. أي تحديث للموقع يصل إلى التطبيق مباشرة. يحتاج إلى الإنترنت، ولا يحفظ بيانات الطلبات على الهاتف.
 
+### نسخة متجر Google Play
+المجلد `android/` يبني تطبيقًا يعرض الموقع بمحرك Chrome (Trusted Web Activity). يحتاج إلى Java 21 و Gradle 8.14 و Android SDK 36.
+
+```bash
+cd android && MUBDI_KEYSTORE_PROPERTIES=/path/to/keystore.properties gradle assembleRelease bundleRelease
+```
+
+- مفتاح التوقيع خارج المستودع، ولا يُرفع إليه أبدًا. من دونه لا يمكن تحديث التطبيق المثبّت مباشرة.
+- زد `versionCode` في `android/app/build.gradle` قبل كل رفع إلى المتجر. تحديثات الموقع لا تحتاج إلى رفع جديد.
+- يختفي شريط العنوان عندما يُنشر `https://mohammed3987418.github.io/.well-known/assetlinks.json` ببصمة مفتاح التوقيع، وبصمة مفتاح Google Play بعد الرفع.
+
 ## النسخة الاحتياطية
 من تبويب «نسخة احتياطية» ينزّل مدير النظام ملف ZIP فيه `backup.json` (كل البيانات) و`الطلبات.csv` ومجلد المرفقات. فيه بيانات شخصية، فلا يُرفع إلى GitHub ولا يُرسل. لا يوجد استرجاع آلي من الملف حتى الآن.
 
