@@ -17,5 +17,11 @@ export async function registrationState() {
 $("#terms")?.append(...Object.entries(TRACK_RULES).map(([key, rules]) => h("article", { class: "k-" + key },
   h("h3", {}, TRACKS[key]), h("ul", {}, ...rules.map((t) => h("li", {}, t))))));
 
+const still = $("#botsToggle");
+if (still) {
+  still.hidden = false;
+  still.addEventListener("click", () => { still.textContent = $("#bots").classList.toggle("still") ? "شغّل الحركة" : "أوقف الحركة"; });
+}
+
 const el = $("#state");
 if (el && configured) registrationState().then((s) => { el.textContent = s.text; el.classList.toggle("open", s.open); }).catch(() => {});
