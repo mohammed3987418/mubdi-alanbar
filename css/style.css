@@ -98,12 +98,13 @@ section>h2,.wrap>h2{margin-bottom:1rem}
 
 /* أفكار روبوتية: روبوتات صغيرة تسير في طريق تحت الواجهة */
 .home .bots{padding-top:0;padding-bottom:clamp(2.5rem,5vw,3.5rem)}
-.parade{--s:.42px;position:relative;height:11.5rem;overflow:hidden;container-type:inline-size;background:linear-gradient(#fbe0ae 0 82%,#17324d 82%)}
-.parade::after{content:"";position:absolute;inset:auto 0 .9rem;height:4px;background:repeating-linear-gradient(90deg,#f5b041 0 28px,transparent 28px 56px)}
-.bot{position:absolute;left:100%;bottom:18%;overflow:visible;animation:drive 27s linear infinite}
-.b-med{width:calc(280*var(--s));height:calc(318*var(--s))}
-.b-agri{width:calc(276*var(--s));height:calc(192*var(--s));animation-delay:-9s}
-.b-rescue{width:calc(330*var(--s));height:calc(268*var(--s));animation-delay:-18s}
+/* ارتفاع الروبوتات على الحاسوب بين ١٠ و١٥ بكسل */
+.parade{--med:15px;--agri:10px;--rescue:13px;--road:10px;position:relative;height:38px;overflow:hidden;container-type:inline-size;background:linear-gradient(#17324d,#17324d) bottom/100% var(--road) no-repeat #fbe0ae}
+.parade::after{content:"";position:absolute;inset:auto 0 calc(var(--road)/2 - var(--road)/16);height:calc(var(--road)/8);background:repeating-linear-gradient(90deg,#f5b041 0 var(--road),transparent 0 calc(var(--road)*2))}
+.bot{position:absolute;left:100%;bottom:var(--road);width:auto;overflow:visible;animation:drive 27s linear infinite}
+.b-med{height:var(--med)}
+.b-agri{height:var(--agri);animation-delay:-9s}
+.b-rescue{height:var(--rescue);animation-delay:-18s}
 .bots .head{display:flex;justify-content:space-between;align-items:baseline;gap:0 1rem;flex-wrap:wrap;margin-top:2.25rem}
 .home .bots h2{font-size:clamp(1.5rem,3vw,2rem);margin-bottom:.75rem}
 .bots ul{list-style:none;padding:0;margin:0 0 1rem;display:grid;grid-template-columns:repeat(3,1fr);gap:1rem 2.5rem}
@@ -297,7 +298,7 @@ dialog::backdrop{background:rgb(23 50 77/.55)}
   .route ol{grid-template-columns:1fr}
   .route li{padding:.35rem 0 2rem;padding-inline-start:5rem;min-height:5.5rem}
   .route li:not(:last-child)::after{inset-inline:1.7rem auto;top:3.6rem;bottom:0;height:auto;width:4px}
-  .parade{--s:.33px;height:9.5rem}.bot{animation-duration:18s}.b-agri{animation-delay:-6s}.b-rescue{animation-delay:-12s}.bots ul{grid-template-columns:1fr;gap:.9rem}
+  .parade{--med:105px;--agri:63px;--rescue:88px;--road:27px;height:9.5rem}.bot{animation-duration:18s}.b-agri{animation-delay:-6s}.b-rescue{animation-delay:-12s}.bots ul{grid-template-columns:1fr;gap:.9rem}
   .try .wrap{gap:0}.try-text{display:contents}.try figure{order:1;margin-top:1.5rem}.try #wardPanel{order:2}.try .more{order:3}.rooms{margin-top:.5rem}
   .try .wrap,.rules,.stats,#terms{grid-template-columns:1fr}
   .form-page form{grid-template-columns:minmax(0,1fr)}
