@@ -67,6 +67,19 @@ $("#logout").addEventListener("click", () => { dlg.close(); notice(msg, ""); sig
 $("#dlgClose").addEventListener("click", () => dlg.close());
 dlg.addEventListener("close", () => { blobs.forEach(URL.revokeObjectURL); blobs = []; body.replaceChildren(); });
 
+// خروج تلقائي بعد ساعة دون استخدام، لأن الحاسوب قد يكون مشتركًا
+const IDLE = 60 * 60e3;
+let used = Date.now();
+for (const type of ["pointerdown", "keydown", "wheel", "touchstart"]) addEventListener(type, () => { used = Date.now(); }, { passive: true, capture: true });
+function checkIdle() {
+  if (!me || Date.now() - used < IDLE) return;
+  used = Date.now();
+  dlg.close();
+  signOut(auth).then(() => notice(msg, "انتهت الجلسة بعد ساعة دون استخدام. ادخل مجددًا.", "info"));
+}
+setInterval(checkIdle, 30e3);
+document.addEventListener("visibilitychange", checkIdle);
+
 // ---------- البيانات ----------
 async function load() {
   const col = collection(db, "registrations");
@@ -241,10 +254,10 @@ function open(r) {
       h("tbody", {}, r.members.map((m, i) => h("tr", {}, h("td", {}, m.name, i === 0 && r.members.length > 1 && h("div", { class: "opt" }, "ممثل الفريق")),
         h("td", {}, h("bdi", {}, m.birthDate), h("div", {}, `${arDigits(ageOn(m.birthDate))} سنة`)),
         h("td", {}, `${m.institution}، ${m.stage}`, m.gradYear > 0 && h("div", {}, `تخرج ${arDigits(m.gradYear)}`)), h("td", {}, m.role)))))),
-    h("h3", {}, "التواصل والاحتياجات"),
-    kv([["الهاتف", h("bdi", {}, r.phone)], ["هاتف ولي الأمر", r.guardianPhone && h("bdi", {}, r.guardianPhone)], ["المشرف", r.supervisor],
+    h("h3", {}, seesFiles(r) ? "التواصل والاحتياجات" : "الاحتياجات"),
+    kv([["الهاتف", seesFiles(r) && h("bdi", {}, r.phone)], ["هاتف ولي الأمر", seesFiles(r) && r.guardianPhone && h("bdi", {}, r.guardianPhone)], ["المشرف", r.supervisor],
       ["الخبرة", EXPERIENCE[r.experience]], ["التدريب", r.training ? "يحتاج إلى تدريب" : "لا يحتاج"], ["الأجهزة المطلوبة", r.equipment], ["المساعدة", r.helpReceived || "لم تُذكر مساعدة"]]),
-    h("div", { class: "actions" }, h("a", { class: "btn alt small", href: whatsapp(r), target: "_blank", rel: "noopener noreferrer" }, "مراسلة عبر واتساب"),
+    h("div", { class: "actions" }, seesFiles(r) && h("a", { class: "btn alt small", href: whatsapp(r), target: "_blank", rel: "noopener noreferrer" }, "مراسلة عبر واتساب"),
       canEdit && h("button", { class: "btn alt small", onclick: () => edit(r) }, "تصحيح البيانات"),
       me.role === "admin" && h("button", { class: "btn danger small", onclick: (e) => busy(e.target, () => remove(r)) }, "حذف الطلب")),
     seesFiles(r) && h("h3", {}, "المرفقات"), seesFiles(r) && shots,
@@ -290,7 +303,7 @@ async function loadFiles(r, box) {
       const [kind, i] = d.id.split("_");
       const label = kind === "id" ? `${r.category === "graduate" ? "وثيقة التخرج" : "البطاقة الوطنية"}: ${r.members[i]?.name || ""}`
         : kind === "consent" ? `موافقة ولي الأمر: ${r.members[i]?.name || ""}` : `استكمال ${arDigits(kind.slice(1))}، ملف ${arDigits(+i + 1)}`;
-      return h("figure", {}, h("a", { href: url, target: "_blank" }, f.type === "image/jpeg" ? h("img", { src: url, alt: label }) : h("span", { class: "pdf" }, "فتح PDF")),
+      return h("figure", {}, h("a", { href: url, target: "_blank", rel: "noopener" }, f.type === "image/jpeg" ? h("img", { src: url, alt: label }) : h("span", { class: "pdf" }, "فتح PDF")),
         h("figcaption", {}, label));
     }));
     if (missing.length) box.before(h("div", { class: "notice warn" }, `لا توجد موافقة ولي أمر مرفقة مع الاستمارة لـ: ${missing.join("، ")}. تحقق من ملفات الاستكمال إن وجدت.`));

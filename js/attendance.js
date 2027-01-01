@@ -1,7 +1,7 @@
 // تبويب الحضور: مسح رمز بطاقة الفريق أو كتابة رقمه
 import { doc, getDocs, setDoc, deleteDoc, collection, query, where, serverTimestamp } from "../vendor/firebase-firestore-lite.js";
 import { db } from "./firebase.js";
-import { CATEGORIES, TRACKS, STAGES } from "./config.js";
+import { CATEGORIES, STAGES } from "./config.js";
 import { h, $, options, notice, explain, arDigits, fmtDate, normalizeCode } from "./ui.js";
 import { codeEl, trackTag } from "./card.js";
 
@@ -9,7 +9,7 @@ let stage = "district", stop = () => {};
 export const stopCamera = () => stop();
 const team = (r) => r.teamName || r.members[0].name;
 // البطاقة تحمل رابط المتابعة، والرقم بعد علامة #
-export const codeFromQr = (text) => normalizeCode(String(text).split("#").pop());
+const codeFromQr = (text) => normalizeCode(String(text).split("#").pop());
 
 export async function renderAttendance({ me, regs, seesAll, content, msg, dlg, body, busy }) {
   const accepted = regs.filter((r) => r.status === "accepted"), root = h("div", {}, "يجري التحميل…");

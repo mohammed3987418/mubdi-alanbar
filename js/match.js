@@ -17,7 +17,7 @@ function beep(freq, ms) {
   } catch { /* المتصفح لا يتيح الصوت */ }
 }
 // من يأخذ النقطة عند تكرار التعادل
-export function tieBreak(names, [a, b]) {
+function tieBreak(names, [a, b]) {
   if (!a || !b) return "إذا تكرر التعادل فالنقطة للأقل وزنًا. الوزن غير مسجل لأحد الفريقين، فراجع سجل الفحص.";
   if (a === b) return `إذا تكرر التعادل تُجرى قرعة علنية، فالوزنان متساويان (${arDigits(a)} غرام).`;
   const w = a < b ? 0 : 1;
